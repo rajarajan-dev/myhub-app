@@ -17,8 +17,14 @@ import {
   ONBOARDING_ACTIONS,
   ONBOARDING_LAYOUT,
   ONBOARDING_SLIDES,
-  STORAGE_KEYS,
 } from "@/constants/app";
+import {
+  clampSlideIndex,
+  getPrimaryActionLabel,
+  getSlideIndexFromOffset,
+  hasCompletedOnboarding,
+  persistOnboardingCompletion,
+} from "./onboarding.logic";
 
 export default function OnboardingScreen() {
   const { width } = useWindowDimensions();
@@ -30,9 +36,9 @@ export default function OnboardingScreen() {
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(STORAGE_KEYS.onboardingComplete)
-      .then((complete) => {
-        if (active && complete === "true") {
+    hasCompletedOnboarding(AsyncStorage)
+      .then((completed) => {
+        if (active && completed) {
           router.replace("/dashboard");
         }
       })
@@ -50,7 +56,7 @@ export default function OnboardingScreen() {
 
   const goToSlide = useCallback(
     (index: number) => {
-      const nextIndex = Math.max(0, Math.min(index, ONBOARDING_SLIDES.length - 1));
+      const nextIndex = clampSlideIndex(index, ONBOARDING_SLIDES.length);
       scrollRef.current?.scrollTo({ x: nextIndex * width, animated: true });
       setCurrentSlide(nextIndex);
     },
@@ -60,17 +66,19 @@ export default function OnboardingScreen() {
   const finishOnboarding = useCallback(async () => {
     if (isFinishing) return;
     setIsFinishing(true);
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.onboardingComplete, "true");
-    } catch {
-      // Continue into the app even if this device cannot persist the flag.
-    }
+    await persistOnboardingCompletion(AsyncStorage);
     router.replace("/dashboard");
   }, [isFinishing]);
 
   const handleScrollEnd = useCallback(
     (event: { nativeEvent: { contentOffset: { x: number } } }) => {
-      setCurrentSlide(Math.round(event.nativeEvent.contentOffset.x / width));
+      setCurrentSlide(
+        getSlideIndexFromOffset(
+          event.nativeEvent.contentOffset.x,
+          width,
+          ONBOARDING_SLIDES.length,
+        ),
+      );
     },
     [width],
   );
@@ -228,11 +236,11 @@ export default function OnboardingScreen() {
               contentStyle={{ height: ONBOARDING_LAYOUT.buttonHeight }}
               style={{ flex: 1, borderRadius: ONBOARDING_LAYOUT.buttonBorderRadius }}
             >
-              {isFinishing
-                ? ONBOARDING_ACTIONS.pleaseWait
-                : isLastSlide
-                  ? ONBOARDING_ACTIONS.getStarted
-                  : ONBOARDING_ACTIONS.next}
+              {getPrimaryActionLabel(
+                currentSlide,
+                ONBOARDING_SLIDES.length,
+                isFinishing,
+              )}
             </Button>
           </View>
 

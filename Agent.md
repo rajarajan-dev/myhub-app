@@ -44,6 +44,8 @@ Use the installed **React Native Paper** package as the first choice for UI comp
 
 Keep app-wide static data, storage keys, palette, and shared layout/typography constants in `src/constants/app.ts`. Put screen- or feature-specific copy and data in a dedicated module under `src/constants/` (for example, `src/constants/dashboard.ts`). Screens should import these values and keep transient state and event handlers close to the UI that uses them. Keep the React Native Paper theme implementation in `src/theme/paper.ts` and source shared palette and typography values from the constants module.
 
+Use Jest with the `jest-expo` preset for unit tests. Keep tests outside `src/app/` in feature `__tests__/` folders. Extract business and navigation decisions into small testable logic modules; use React Native Testing Library when asserting component behavior.
+
 ## Typography
 
 Use **Inter** consistently on iOS and Android. Inter is loaded in the root Expo Router layout using `@expo-google-fonts/inter` and `expo-font`.

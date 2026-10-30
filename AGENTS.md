@@ -25,11 +25,14 @@ npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — re
 npx expo start              # start the dev server
 npx expo lint               # lint
 npx tsc --noEmit            # typecheck
+npm test -- --runInBand     # run unit tests
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
 Run lint and typecheck before declaring any task done.
+
+Use Jest with the `jest-expo` preset for unit tests. Keep tests outside `src/app/` (Expo Router treats files there as routes), preferably next to the feature in a `__tests__/` folder. Extract non-UI logic into small feature modules so it can be tested directly; use React Native Testing Library for component behavior tests.
 
 ## Navigation & Routing
 

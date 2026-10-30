@@ -1,0 +1,54 @@
+import { ONBOARDING_ACTIONS, STORAGE_KEYS } from "../../constants/app";
+
+export interface OnboardingStorage {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+export async function hasCompletedOnboarding(
+  storage: OnboardingStorage,
+): Promise<boolean> {
+  try {
+    return (await storage.getItem(STORAGE_KEYS.onboardingComplete)) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export async function persistOnboardingCompletion(
+  storage: OnboardingStorage,
+): Promise<void> {
+  try {
+    await storage.setItem(STORAGE_KEYS.onboardingComplete, "true");
+  } catch {
+    // Onboarding should still finish if local persistence is unavailable.
+  }
+}
+
+export function clampSlideIndex(index: number, slideCount: number): number {
+  if (!Number.isFinite(index) || slideCount <= 0) return 0;
+  return Math.max(0, Math.min(Math.trunc(index), slideCount - 1));
+}
+
+export function getSlideIndexFromOffset(
+  offset: number,
+  pageWidth: number,
+  slideCount: number,
+): number {
+  if (!Number.isFinite(offset) || !Number.isFinite(pageWidth) || pageWidth <= 0) {
+    return 0;
+  }
+
+  return clampSlideIndex(Math.round(offset / pageWidth), slideCount);
+}
+
+export function getPrimaryActionLabel(
+  slideIndex: number,
+  slideCount: number,
+  isFinishing: boolean,
+): string {
+  if (isFinishing) return ONBOARDING_ACTIONS.pleaseWait;
+  return slideIndex >= slideCount - 1
+    ? ONBOARDING_ACTIONS.getStarted
+    : ONBOARDING_ACTIONS.next;
+}

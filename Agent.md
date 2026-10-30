@@ -36,6 +36,10 @@ The full mockup sheet is a design reference only; implement its screens with nat
 - Primary buttons and input fields should be 48 px high.
 - Support iOS and Android only. Use platform-safe React Native components and verify both mobile platforms where applicable.
 
+## UI component library
+
+Use the installed **React Native Paper** package as the first choice for UI components when building new screens or editing existing UI. Before implementing a component, refer to the installed package's API and use Paper components where suitable for controls and common interface elements. Keep Paper components aligned with the shared MyHub theme in `src/theme/paper.ts`. NativeWind can be used alongside Paper for screen layout and styling; preserve the typography, colors, spacing, and appearance defined in this reference.
+
 ## Typography
 
 Use **Inter** consistently on iOS and Android. Inter is loaded in the root Expo Router layout using `@expo-google-fonts/inter` and `expo-font`.

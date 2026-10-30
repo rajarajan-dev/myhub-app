@@ -2,6 +2,11 @@ This is an Expo/React Native mobile application targeting iOS and Android only. 
 
 For the product brief, visual design system, and checked-in reference artwork, read [Agent.md](./Agent.md) before implementing or changing app screens. Reference images are stored under `assets/onboarding/` and `assets/design-reference/`.
 
+## UI components
+
+- Use React Native Paper components for UI controls and components when creating new screens or changing existing UI. Check the installed `react-native-paper` package and its API before implementing a component.
+- Keep Paper configured through the shared MyHub theme in `src/theme/paper.ts`. Use NativeWind for layout and app-specific styling where it fits; keep the visual result consistent with the design system in `Agent.md`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

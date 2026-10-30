@@ -1,6 +1,6 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
-For the product brief and visual design system, read [Agent.md](./Agent.md) before implementing or changing app screens.
+For the product brief, visual design system, and checked-in reference artwork, read [Agent.md](./Agent.md) before implementing or changing app screens. Reference images are stored under `assets/onboarding/` and `assets/design-reference/`.
 
 ## Expo has changed — do not trust your training data
 

@@ -12,6 +12,21 @@ MyHub is an all-in-one personal productivity app for organizing tasks, notes, an
 
 The broader mockup reference includes onboarding, a dashboard, lists and detail screens for all three features, add/edit forms, Google Drive sync, data management, and app settings.
 
+## Visual reference assets
+
+The source artwork is checked into the repository under `assets/`. Use these files as the visual references and image assets when implementing onboarding and related screens:
+
+| Asset | Path | Intended reference/use |
+| --- | --- | --- |
+| MyHub logo | `assets/onboarding/01_app_logo.png` | Splash, welcome, and brand treatments |
+| Todos illustration | `assets/onboarding/02_todos_illustration.png` | Todos onboarding feature page |
+| Notes illustration | `assets/onboarding/03_notes_illustration.png` | Notes onboarding feature page |
+| Links illustration | `assets/onboarding/04_links_illustration.png` | Links onboarding feature page |
+| Google Drive sync illustration | `assets/onboarding/05_google_drive_sync_illustration.png` | Sync onboarding or empty state |
+| Full UI mockup sheet | `assets/design-reference/myhub-productivity-app-ui-mockups.png` | Composite reference for layout, styling, navigation, and screen behavior |
+
+The full mockup sheet is a design reference only; implement its screens with native app components instead of displaying the composite image as an app screen. Prefer the individual logo and illustrations for in-app artwork.
+
 ## Visual direction
 
 - Mobile-first, minimal, modern, and clean.

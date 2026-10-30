@@ -40,6 +40,10 @@ The full mockup sheet is a design reference only; implement its screens with nat
 
 Use the installed **React Native Paper** package as the first choice for UI components when building new screens or editing existing UI. Before implementing a component, refer to the installed package's API and use Paper components where suitable for controls and common interface elements. Keep Paper components aligned with the shared MyHub theme in `src/theme/paper.ts`. NativeWind can be used alongside Paper for screen layout and styling; preserve the typography, colors, spacing, and appearance defined in this reference.
 
+## Code organization
+
+Keep app-wide static data, storage keys, palette, and shared layout/typography constants in `src/constants/app.ts`. Put screen- or feature-specific copy and data in a dedicated module under `src/constants/` (for example, `src/constants/dashboard.ts`). Screens should import these values and keep transient state and event handlers close to the UI that uses them. Keep the React Native Paper theme implementation in `src/theme/paper.ts` and source shared palette and typography values from the constants module.
+
 ## Typography
 
 Use **Inter** consistently on iOS and Android. Inter is loaded in the root Expo Router layout using `@expo-google-fonts/inter` and `expo-font`.

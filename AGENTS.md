@@ -6,6 +6,7 @@ For the product brief, visual design system, and checked-in reference artwork, r
 
 - Use React Native Paper components for UI controls and components when creating new screens or changing existing UI. Check the installed `react-native-paper` package and its API before implementing a component.
 - Keep Paper configured through the shared MyHub theme in `src/theme/paper.ts`. Use NativeWind for layout and app-specific styling where it fits; keep the visual result consistent with the design system in `Agent.md`.
+- Keep reusable app-wide data, storage keys, palette, and shared design constants in `src/constants/app.ts`. Put screen- or feature-specific constants in a dedicated module under `src/constants/` (for example, `src/constants/dashboard.ts`). Keep screen-specific state and event handlers in their screen or feature modules.
 
 ## Expo has changed — do not trust your training data
 

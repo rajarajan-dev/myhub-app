@@ -1,0 +1,252 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
+import { Button, Text, useTheme } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  APP_NAME,
+  APP_COLORS,
+  ONBOARDING_ACTIONS,
+  ONBOARDING_LAYOUT,
+  ONBOARDING_SLIDES,
+  STORAGE_KEYS,
+} from "@/constants/app";
+
+export default function OnboardingScreen() {
+  const { width } = useWindowDimensions();
+  const theme = useTheme();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [storageChecked, setStorageChecked] = useState(false);
+  const [isFinishing, setIsFinishing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(STORAGE_KEYS.onboardingComplete)
+      .then((complete) => {
+        if (active && complete === "true") {
+          router.replace("/dashboard");
+        }
+      })
+      .catch(() => {
+        // If storage is unavailable, keep onboarding accessible for this launch.
+      })
+      .finally(() => {
+        if (active) setStorageChecked(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const goToSlide = useCallback(
+    (index: number) => {
+      const nextIndex = Math.max(0, Math.min(index, ONBOARDING_SLIDES.length - 1));
+      scrollRef.current?.scrollTo({ x: nextIndex * width, animated: true });
+      setCurrentSlide(nextIndex);
+    },
+    [width],
+  );
+
+  const finishOnboarding = useCallback(async () => {
+    if (isFinishing) return;
+    setIsFinishing(true);
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.onboardingComplete, "true");
+    } catch {
+      // Continue into the app even if this device cannot persist the flag.
+    }
+    router.replace("/dashboard");
+  }, [isFinishing]);
+
+  const handleScrollEnd = useCallback(
+    (event: { nativeEvent: { contentOffset: { x: number } } }) => {
+      setCurrentSlide(Math.round(event.nativeEvent.contentOffset.x / width));
+    },
+    [width],
+  );
+
+  const isLastSlide = currentSlide === ONBOARDING_SLIDES.length - 1;
+
+  if (!storageChecked) return null;
+
+  return (
+    <SafeAreaView className="flex-1 bg-background">
+      <StatusBar style="dark" />
+      <View className="flex-1">
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          bounces={false}
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={handleScrollEnd}
+          scrollEventThrottle={16}
+          accessibilityLabel="MyHub onboarding slides"
+          className="flex-1"
+        >
+          {ONBOARDING_SLIDES.map((slide, index) => (
+            <View
+              key={slide.title}
+              className="flex-1 items-center justify-center"
+              style={{
+                width,
+                paddingHorizontal: ONBOARDING_LAYOUT.pageHorizontalPadding,
+              }}
+            >
+              <Image
+                source={slide.image}
+                contentFit="contain"
+                accessibilityLabel={slide.imageLabel}
+                style={{
+                  width: Math.min(
+                    slide.imageSize.width,
+                    width - ONBOARDING_LAYOUT.pageHorizontalPadding * 2,
+                  ),
+                  height: slide.imageSize.height,
+                }}
+              />
+              {index === 0 ? (
+                <Text
+                  variant="headlineSmall"
+                  style={{
+                    marginTop: ONBOARDING_LAYOUT.logoTitleSpacing,
+                    color: theme.colors.onSurface,
+                    textAlign: "center",
+                  }}
+                >
+                  {APP_NAME}
+                </Text>
+              ) : null}
+              <Text
+                variant="titleLarge"
+                style={{
+                  marginTop:
+                    index === 0
+                      ? ONBOARDING_LAYOUT.logoTitleSpacing
+                      : ONBOARDING_LAYOUT.titleSpacing,
+                  color: theme.colors.onSurface,
+                  fontFamily: "Inter_700Bold",
+                  textAlign: "center",
+                }}
+              >
+                {slide.title}
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={{
+                  marginTop: ONBOARDING_LAYOUT.descriptionSpacing,
+                  maxWidth: ONBOARDING_LAYOUT.maximumDescriptionWidth,
+                  color: theme.colors.onSurfaceVariant,
+                  textAlign: "center",
+                  lineHeight: 22,
+                }}
+              >
+                {slide.description}
+              </Text>
+            </View>
+          ))}
+        </ScrollView>
+
+        <View
+          style={{
+            paddingHorizontal: ONBOARDING_LAYOUT.footerHorizontalPadding,
+            paddingBottom: ONBOARDING_LAYOUT.footerBottomPadding,
+            paddingTop: ONBOARDING_LAYOUT.footerTopPadding,
+          }}
+        >
+          <View
+            style={{
+              marginBottom: ONBOARDING_LAYOUT.paginationBottomSpacing,
+              gap: ONBOARDING_LAYOUT.paginationDotSize,
+            }}
+            className="flex-row items-center justify-center"
+          >
+            {ONBOARDING_SLIDES.map((slide, index) => (
+              <Button
+                key={slide.title}
+                mode="text"
+                accessibilityLabel={`Go to slide ${index + 1}`}
+                accessibilityState={{ selected: currentSlide === index }}
+                compact
+                onPress={() => goToSlide(index)}
+                style={{
+                  minWidth: 0,
+                  width:
+                    currentSlide === index
+                      ? ONBOARDING_LAYOUT.activePaginationDotWidth
+                      : ONBOARDING_LAYOUT.paginationDotSize,
+                  height: ONBOARDING_LAYOUT.paginationDotSize,
+                  paddingHorizontal: 0,
+                  margin: 0,
+                  borderRadius: ONBOARDING_LAYOUT.paginationDotSize,
+                  backgroundColor: currentSlide === index
+                    ? theme.colors.primary
+                    : APP_COLORS.disabled,
+                }}
+                contentStyle={{
+                  height: ONBOARDING_LAYOUT.paginationDotSize,
+                  minHeight: ONBOARDING_LAYOUT.paginationDotSize,
+                  paddingHorizontal: 0,
+                }}
+                labelStyle={{ display: "none" }}
+              >
+                {" "}
+              </Button>
+            ))}
+          </View>
+
+          <View style={{ gap: ONBOARDING_LAYOUT.buttonGap }} className="flex-row">
+            {currentSlide > 0 ? (
+              <Button
+                mode="outlined"
+                onPress={() => goToSlide(currentSlide - 1)}
+                disabled={isFinishing}
+                contentStyle={{ height: ONBOARDING_LAYOUT.buttonHeight }}
+                style={{
+                  flex: 1,
+                  borderColor: theme.colors.outline,
+                  borderRadius: ONBOARDING_LAYOUT.buttonBorderRadius,
+                }}
+              >
+                {ONBOARDING_ACTIONS.back}
+              </Button>
+            ) : null}
+            <Button
+              mode="contained"
+              onPress={isLastSlide ? finishOnboarding : () => goToSlide(currentSlide + 1)}
+              disabled={isFinishing}
+              contentStyle={{ height: ONBOARDING_LAYOUT.buttonHeight }}
+              style={{ flex: 1, borderRadius: ONBOARDING_LAYOUT.buttonBorderRadius }}
+            >
+              {isFinishing
+                ? ONBOARDING_ACTIONS.pleaseWait
+                : isLastSlide
+                  ? ONBOARDING_ACTIONS.getStarted
+                  : ONBOARDING_ACTIONS.next}
+            </Button>
+          </View>
+
+          <Button
+            mode="text"
+            onPress={finishOnboarding}
+            disabled={isFinishing}
+            textColor={theme.colors.primary}
+            style={{ alignSelf: "center", marginTop: 4 }}
+          >
+            {ONBOARDING_ACTIONS.skip}
+          </Button>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}

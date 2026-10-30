@@ -34,11 +34,11 @@ The full mockup sheet is a design reference only; implement its screens with nat
 - Keep surfaces white on a very light slate background, with subtle borders and shadows.
 - Use consistent spacing and rounded corners; common radii are 8, 12, and 16 px.
 - Primary buttons and input fields should be 48 px high.
-- Use platform-safe React Native components and verify iOS, Android, and web behavior where applicable.
+- Support iOS and Android only. Use platform-safe React Native components and verify both mobile platforms where applicable.
 
 ## Typography
 
-Use **Inter** consistently across platforms. Inter is loaded in the root Expo Router layout using `@expo-google-fonts/inter` and `expo-font`.
+Use **Inter** consistently on iOS and Android. Inter is loaded in the root Expo Router layout using `@expo-google-fonts/inter` and `expo-font`.
 
 | Usage | Weight | Size |
 | --- | ---: | ---: |

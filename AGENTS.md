@@ -1,4 +1,4 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+This is an Expo/React Native mobile application targeting iOS and Android only. Prioritize mobile-first patterns, performance, and compatibility across these two platforms.
 
 For the product brief, visual design system, and checked-in reference artwork, read [Agent.md](./Agent.md) before implementing or changing app screens. Reference images are stored under `assets/onboarding/` and `assets/design-reference/`.
 

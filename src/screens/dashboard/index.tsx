@@ -12,7 +12,7 @@ import {
   useTheme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { APP_COLORS } from "@/constants/app";
+import { APP_COLORS, DATA_METADATA_KEYS } from "@/constants/app";
 import { DASHBOARD_FEATURES } from "@/constants/dashboard";
 import { getDataLayer, type LinkRecord, type Note, type Todo } from "@/data";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
@@ -22,6 +22,7 @@ import {
   formatUpdatedAt,
   getDashboardCounts,
   getWelcomeMessage,
+  parseGoogleDriveProfile,
 } from "./dashboard.logic";
 
 type DashboardData = {
@@ -42,18 +43,24 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showAllRecent, setShowAllRecent] = useState(false);
+  const [googleDisplayName, setGoogleDisplayName] = useState<string | null>(null);
+  const [googleDriveConnected, setGoogleDriveConnected] = useState(false);
 
   const loadDashboard = useCallback(async (isCurrent: () => boolean = () => true) => {
     setLoading(true);
     try {
       const repositories = await getDataLayer();
-      const [todos, notes, links] = await Promise.all([
+      const [todos, notes, links, savedAccount] = await Promise.all([
         repositories.todos.list(),
         repositories.notes.list(),
         repositories.links.list(),
+        repositories.metadata.get(DATA_METADATA_KEYS.googleDriveAccount),
       ]);
       if (isCurrent()) {
+        const googleAccount = parseGoogleDriveProfile(savedAccount);
         setData({ todos, notes, links });
+        setGoogleDisplayName(googleAccount?.name ?? null);
+        setGoogleDriveConnected(googleAccount !== null);
         setError("");
       }
     } catch {
@@ -172,7 +179,7 @@ export default function DashboardScreen() {
             variant="headlineSmall"
             style={{ flex: 1, color: theme.colors.onSurface, fontFamily: "Inter_700Bold" }}
           >
-            {getWelcomeMessage(undefined, copy)}
+            {getWelcomeMessage(googleDisplayName, copy)}
           </Text>
           <IconButton
             icon="cog-outline"
@@ -187,6 +194,7 @@ export default function DashboardScreen() {
 
         <Card
           mode="contained"
+          onPress={() => router.push("/settings/google-drive")}
           style={{ marginTop: 18, backgroundColor: theme.colors.surface, borderRadius: 10 }}
         >
           <Card.Content style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12 }}>
@@ -208,12 +216,12 @@ export default function DashboardScreen() {
                 {copy.driveTitle}
               </Text>
               <Text variant="bodySmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
-                {copy.driveDescription}
+                {googleDriveConnected ? copy.driveDescriptionConnected : copy.driveDescription}
               </Text>
             </View>
             <View style={{ alignItems: "flex-end", marginLeft: 8 }}>
               <Text variant="labelSmall" style={{ color: APP_COLORS.textSecondary }}>
-                {copy.driveStatus}
+                {googleDriveConnected ? copy.driveStatusConnected : copy.driveStatus}
               </Text>
               <Text variant="labelSmall" style={{ marginTop: 2, color: APP_COLORS.textPlaceholder }}>
                 Google Drive

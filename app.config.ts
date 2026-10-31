@@ -7,7 +7,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     const name = typeof plugin === "string" ? plugin : plugin[0];
     return name !== GOOGLE_SIGN_IN_PLUGIN;
   });
-  const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
+  const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
   if (iosUrlScheme) plugins.push([GOOGLE_SIGN_IN_PLUGIN, { iosUrlScheme }]);
-  return { ...config, plugins };
+  return {
+    ...config,
+    name: config.name ?? "MyHub",
+    slug: config.slug ?? "myhub-app",
+    plugins,
+  };
 };

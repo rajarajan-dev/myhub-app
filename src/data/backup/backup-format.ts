@@ -1,10 +1,10 @@
 import type { LinkRecord, Note, Todo, TodoPriority } from "../models";
-import { DataValidationError, validateLinkInput, validateNoteInput, validateTodoInput } from "../validation";
+import { DataValidationError, getUtf8ByteLength, validateLinkInput, validateNoteInput, validateTodoInput } from "../validation";
 
 export const BACKUP_FORMAT = "myhub-data-backup";
 export const BACKUP_FORMAT_VERSION = 1;
-export const MAX_BACKUP_CHARACTERS = 10 * 1024 * 1024;
-const MAX_RECORDS_PER_COLLECTION = 100_000;
+export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
+export const MAX_RECORDS_PER_COLLECTION = 100_000;
 
 export type BackupCounts = { todos: number; notes: number; links: number };
 
@@ -30,7 +30,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isTimestamp(value: unknown): value is string {
-  return typeof value === "string" && Number.isFinite(Date.parse(value));
+  return typeof value === "string"
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)
+    && Number.isFinite(Date.parse(value));
 }
 
 function requireIdentity(record: Record<string, unknown>) {
@@ -142,7 +144,7 @@ export function validateBackup(value: unknown): MyHubBackup {
 }
 
 export function parseBackup(json: string): MyHubBackup {
-  if (json.length > MAX_BACKUP_CHARACTERS) {
+  if (getUtf8ByteLength(json) > MAX_BACKUP_BYTES) {
     throw new BackupValidationError("This backup is too large to import safely.");
   }
   let parsed: unknown;
@@ -163,5 +165,9 @@ export function getBackupCounts(backup: Pick<MyHubBackup, "data">): BackupCounts
 }
 
 export function serializeBackup(backup: MyHubBackup): string {
-  return JSON.stringify(validateBackup(backup), null, 2);
+  const json = JSON.stringify(validateBackup(backup), null, 2);
+  if (getUtf8ByteLength(json) > MAX_BACKUP_BYTES) {
+    throw new BackupValidationError("This backup is too large to export or store in Google Drive safely.");
+  }
+  return json;
 }

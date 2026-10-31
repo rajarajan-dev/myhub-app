@@ -4,6 +4,7 @@ import {
   formatUpdatedAt,
   getDashboardCounts,
   getWelcomeMessage,
+  parseGoogleDriveProfile,
 } from "../dashboard.logic";
 
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
@@ -82,6 +83,15 @@ describe("Home dashboard logic", () => {
     expect(getWelcomeMessage(null)).toBe("Welcome to MyHub 👋");
     expect(getWelcomeMessage("   ")).toBe("Welcome to MyHub 👋");
     expect(getWelcomeMessage("  Rajarajan  ")).toBe("Welcome, Rajarajan 👋");
+  });
+
+  it("reads only a valid Google profile saved by the Drive connection flow", () => {
+    expect(parseGoogleDriveProfile(JSON.stringify({ id: "google-id", name: "  Arun  ", email: "arun@example.com" }))).toEqual({
+      id: "google-id", name: "Arun", email: "arun@example.com",
+    });
+    expect(parseGoogleDriveProfile(JSON.stringify({ id: "google-id", name: "", email: "arun@example.com" }))).toMatchObject({ name: null });
+    expect(parseGoogleDriveProfile("not-json")).toBeNull();
+    expect(parseGoogleDriveProfile(JSON.stringify({ name: "Unknown" }))).toBeNull();
   });
 
   it("formats recent update ages for the dashboard list", () => {

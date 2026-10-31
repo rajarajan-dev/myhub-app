@@ -30,6 +30,11 @@ export const STORAGE_KEYS = {
   appSettings: "myhub:app-settings",
 } as const;
 
+export const DATA_METADATA_KEYS = {
+  googleDriveAccount: "google-drive-account-v1",
+  googleDriveLastBackup: "google-drive-last-backup-v1",
+} as const;
+
 export const APP_NAME = "MyHub";
 
 export type OnboardingSlide = {

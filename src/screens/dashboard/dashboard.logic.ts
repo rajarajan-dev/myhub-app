@@ -36,6 +36,23 @@ export function getWelcomeMessage(
   return name ? copy.welcomeNamed.replace("{name}", name) : copy.welcome;
 }
 
+export type GoogleDriveProfile = { id: string; name: string | null; email: string };
+
+export function parseGoogleDriveProfile(value: string | null): GoogleDriveProfile | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Partial<GoogleDriveProfile>;
+    if (typeof parsed.id !== "string" || typeof parsed.email !== "string") return null;
+    return {
+      id: parsed.id,
+      email: parsed.email,
+      name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function getDashboardCounts(records: DashboardRecords): DashboardCounts {
   return {
     todo: records.todos.length,

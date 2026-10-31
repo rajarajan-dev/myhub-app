@@ -7,13 +7,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { downloadDriveBackup, listDriveBackups, uploadDriveBackup, type DriveBackupFile } from "@/backup/google-drive";
 import { connectGoogleAccount, disconnectGoogleAccount, getGoogleAccessToken, getGoogleAuthSetupMessage, type ConnectedGoogleAccount } from "@/backup/google-auth";
 import { replaceWithBackup } from "@/backup/local-backups";
+import { DATA_METADATA_KEYS } from "@/constants/app";
 import { getBackupCounts, parseBackup, serializeBackup, type MyHubBackup } from "@/data/backup/backup-format";
 import { createBackupSnapshot, getDataLayer, readDataRevision } from "@/data";
 import { getGoogleDriveCopy } from "@/localization/screens/google-drive";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
-
-const ACCOUNT_KEY = "google-drive-account-v1";
-const LAST_BACKUP_KEY = "google-drive-last-backup-v1";
 
 type LastBackup = { fileId: string; date: string; dataRevision: number };
 
@@ -33,6 +31,7 @@ export default function GoogleDriveScreen() {
   const setupMessage = getGoogleAuthSetupMessage();
   const [account, setAccount] = useState<ConnectedGoogleAccount | null>(null);
   const [lastBackup, setLastBackup] = useState<LastBackup | null>(null);
+  const [localRevision, setLocalRevision] = useState<number | null>(null);
   const [files, setFiles] = useState<DriveBackupFile[]>([]);
   const [preview, setPreview] = useState<{ file: DriveBackupFile; backup: MyHubBackup } | null>(null);
   const [working, setWorking] = useState(false);
@@ -43,8 +42,14 @@ export default function GoogleDriveScreen() {
 
   const loadSavedState = useCallback(async () => {
     const data = await getDataLayer();
-    setAccount(parseStored<ConnectedGoogleAccount>(await data.metadata.get(ACCOUNT_KEY)));
-    setLastBackup(parseStored<LastBackup>(await data.metadata.get(LAST_BACKUP_KEY)));
+    const [savedAccount, savedBackup, revision] = await Promise.all([
+      data.metadata.get(DATA_METADATA_KEYS.googleDriveAccount),
+      data.metadata.get(DATA_METADATA_KEYS.googleDriveLastBackup),
+      readDataRevision(),
+    ]);
+    setAccount(parseStored<ConnectedGoogleAccount>(savedAccount));
+    setLastBackup(parseStored<LastBackup>(savedBackup));
+    setLocalRevision(revision);
   }, []);
 
   const refreshBackups = useCallback(async (token?: string) => {
@@ -57,7 +62,7 @@ export default function GoogleDriveScreen() {
     void loadSavedState().then(async () => {
       if (!active || setupMessage) return;
       const data = await getDataLayer();
-      const savedAccount = parseStored<ConnectedGoogleAccount>(await data.metadata.get(ACCOUNT_KEY));
+      const savedAccount = parseStored<ConnectedGoogleAccount>(await data.metadata.get(DATA_METADATA_KEYS.googleDriveAccount));
       if (!active || !savedAccount) return;
       try { await refreshBackups(); } catch { /* The user can retry from the screen. */ }
     }).catch(() => undefined);
@@ -70,7 +75,11 @@ export default function GoogleDriveScreen() {
       const result = await connectGoogleAccount();
       if (!result) return;
       const data = await getDataLayer();
-      await data.metadata.set(ACCOUNT_KEY, JSON.stringify(result.account));
+      if (account && account.id !== result.account.id) {
+        await data.metadata.delete(DATA_METADATA_KEYS.googleDriveLastBackup);
+        setLastBackup(null);
+      }
+      await data.metadata.set(DATA_METADATA_KEYS.googleDriveAccount, JSON.stringify(result.account));
       setAccount(result.account);
       await refreshBackups(result.accessToken);
     } catch (error) {
@@ -91,8 +100,9 @@ export default function GoogleDriveScreen() {
       const latestRevision = await readDataRevision();
       const last = { fileId: file.id, date: file.modifiedTime || snapshot.exportedAt, dataRevision: snapshot.dataRevision };
       const data = await getDataLayer();
-      await data.metadata.set(LAST_BACKUP_KEY, JSON.stringify(last));
+      await data.metadata.set(DATA_METADATA_KEYS.googleDriveLastBackup, JSON.stringify(last));
       setLastBackup(last);
+      setLocalRevision(latestRevision);
       await refreshBackups(accessToken);
       notify(latestRevision === snapshot.dataRevision ? copy.backupSuccess : copy.changedDuringBackup);
     } catch (error) {
@@ -120,6 +130,7 @@ export default function GoogleDriveScreen() {
     setWorking(true);
     try {
       await replaceWithBackup(preview.backup);
+      setLocalRevision(await readDataRevision());
       setPreview(null);
       notify(copy.backupSuccess);
     } catch (error) {
@@ -134,8 +145,10 @@ export default function GoogleDriveScreen() {
     try {
       await disconnectGoogleAccount();
       const data = await getDataLayer();
-      await data.metadata.delete(ACCOUNT_KEY);
+      await data.metadata.delete(DATA_METADATA_KEYS.googleDriveAccount);
+      await data.metadata.delete(DATA_METADATA_KEYS.googleDriveLastBackup);
       setAccount(null);
+      setLastBackup(null);
       setFiles([]);
     } catch (error) {
       notify(getReadableError(error, copy.error));
@@ -173,6 +186,9 @@ export default function GoogleDriveScreen() {
                 <Text variant="titleMedium">{account.name || account.email}</Text>
                 {account.name ? <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{account.email}</Text> : null}
                 {lastBackup ? <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{copy.lastBackup}: {new Date(lastBackup.date).toLocaleString()}</Text> : null}
+                {lastBackup && localRevision !== null && localRevision !== lastBackup.dataRevision ? (
+                  <Text variant="bodySmall" style={{ color: theme.colors.error }}>{copy.changedSinceBackup}</Text>
+                ) : null}
                 <Button mode="contained" icon="cloud-upload-outline" onPress={backupNow} loading={working} disabled={working} contentStyle={{ height: 48 }}>{copy.backupNow}</Button>
                 <Button mode="text" onPress={disconnect} disabled={working} textColor={theme.colors.error}>{copy.disconnect}</Button>
               </>

@@ -6,6 +6,18 @@ import type {
 } from "./models";
 
 const MAX_TITLE_LENGTH = 300;
+export const MAX_TODO_DESCRIPTION_LENGTH = 10_000;
+export const MAX_NOTE_CONTENT_LENGTH = 100_000;
+export const MAX_LINK_URL_LENGTH = 8_192;
+
+export function getUtf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (const character of value) {
+    const codePoint = character.codePointAt(0)!;
+    bytes += codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
+  }
+  return bytes;
+}
 
 export class DataValidationError extends Error {
   constructor(
@@ -44,6 +56,7 @@ function validateTitle(value: unknown): string {
 function validateOptionalText(
   value: unknown,
   field: string,
+  maxBytes?: number,
 ): string | null {
   if (value == null) return null;
   if (typeof value !== "string") {
@@ -51,6 +64,9 @@ function validateOptionalText(
   }
 
   const text = value.trim();
+  if (maxBytes !== undefined && getUtf8ByteLength(text) > maxBytes) {
+    throw new DataValidationError(`${field} must be ${maxBytes} UTF-8 bytes or fewer.`, field);
+  }
   return text.length > 0 ? text : null;
 }
 
@@ -102,7 +118,7 @@ export function validateTodoInput(input: CreateTodoInput): Required<CreateTodoIn
 
   return {
     title: validateTitle(input.title),
-    description: validateOptionalText(input.description, "description"),
+    description: validateOptionalText(input.description, "description", MAX_TODO_DESCRIPTION_LENGTH),
     dueDate,
     dueTime,
     priority,
@@ -116,10 +132,14 @@ export function validateNoteInput(input: CreateNoteInput): Required<CreateNoteIn
   if (input.content !== undefined && typeof input.content !== "string") {
     throw new DataValidationError("Note content must be text.", "content");
   }
+  const content = input.content ?? "";
+  if (getUtf8ByteLength(content) > MAX_NOTE_CONTENT_LENGTH) {
+    throw new DataValidationError(`Note content must be ${MAX_NOTE_CONTENT_LENGTH} UTF-8 bytes or fewer.`, "content");
+  }
 
   return {
     title: validateTitle(input.title),
-    content: input.content ?? "",
+    content,
     isPinned: validateBoolean(input.isPinned, "isPinned", false),
   };
 }
@@ -127,6 +147,9 @@ export function validateNoteInput(input: CreateNoteInput): Required<CreateNoteIn
 export function validateLinkInput(input: CreateLinkInput): Required<CreateLinkInput> {
   const url = typeof input.url === "string" ? input.url.trim() : "";
   if (!url) throw new DataValidationError("A URL is required.", "url");
+  if (getUtf8ByteLength(url) > MAX_LINK_URL_LENGTH) {
+    throw new DataValidationError(`A URL must be ${MAX_LINK_URL_LENGTH} UTF-8 bytes or fewer.`, "url");
+  }
 
   let parsedUrl: URL;
   try {

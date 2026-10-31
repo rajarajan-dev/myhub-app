@@ -1,0 +1,51 @@
+import type { MyHubBackup } from "../backup-format";
+import { mergeDataFromBackup, replaceDataFromBackup } from "../backup-service";
+
+const mockTransaction = {
+  execAsync: jest.fn(async (_sql: string) => undefined),
+  runAsync: jest.fn(async (_sql: string, ..._params: unknown[]) => ({ changes: 1, lastInsertRowId: 1 })),
+};
+const mockDatabase = {
+  withExclusiveTransactionAsync: jest.fn(async (task: (tx: typeof mockTransaction) => Promise<void>) => task(mockTransaction)),
+};
+
+jest.mock("../../database", () => ({ getDatabase: async () => mockDatabase }));
+
+const validBackup: MyHubBackup = {
+  format: "myhub-data-backup", formatVersion: 1, schemaVersion: 2, dataRevision: 1,
+  appVersion: "1.0.0", exportedAt: "2026-10-31T10:00:00.000Z",
+  data: {
+    todos: [{ id: "todo-1", title: "Call home", description: null, dueDate: null, dueTime: null, priority: "medium", isCompleted: false, isToday: false, isImportant: false, createdAt: "2026-10-30T10:00:00.000Z", updatedAt: "2026-10-30T10:00:00.000Z", deletedAt: null }],
+    notes: [],
+    links: [{ id: "link-1", title: "Docs", url: "https://reactnative.dev", description: null, isFavorite: true, createdAt: "2026-10-30T10:00:00.000Z", updatedAt: "2026-10-30T10:00:00.000Z", deletedAt: "2026-10-31T10:00:00.000Z" }],
+  },
+};
+
+describe("backup restore database transaction", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("replaces all collections in one exclusive transaction and keeps tombstones", async () => {
+    await replaceDataFromBackup(validBackup);
+    expect(mockDatabase.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(mockTransaction.execAsync).toHaveBeenCalledWith("DELETE FROM todos; DELETE FROM notes; DELETE FROM links;");
+    expect(mockTransaction.runAsync).toHaveBeenCalledTimes(2);
+    expect(mockTransaction.runAsync.mock.calls[1]).toContain("2026-10-31T10:00:00.000Z");
+  });
+
+  it("rejects invalid data before opening a database transaction", async () => {
+    const invalid = { ...validBackup, data: { ...validBackup.data, links: [{ ...validBackup.data.links[0]!, url: "file:///private" }] } } as MyHubBackup;
+    await expect(replaceDataFromBackup(invalid)).rejects.toThrow("invalid data");
+    expect(mockDatabase.withExclusiveTransactionAsync).not.toHaveBeenCalled();
+  });
+
+  it("merges without clearing local data and uses updatedAt with imported ties winning", async () => {
+    await mergeDataFromBackup(validBackup);
+    expect(mockDatabase.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(mockTransaction.execAsync).not.toHaveBeenCalled();
+    expect(mockTransaction.runAsync).toHaveBeenCalledTimes(2);
+    expect(mockTransaction.runAsync.mock.calls[0]?.[0]).toContain("WHERE excluded.updated_at >= todos.updated_at");
+    expect(mockTransaction.runAsync.mock.calls[1]?.[0]).toContain("WHERE excluded.updated_at >= links.updated_at");
+  });
+});

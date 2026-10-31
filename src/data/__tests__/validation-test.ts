@@ -1,5 +1,9 @@
 import {
   DataValidationError,
+  MAX_LINK_URL_LENGTH,
+  MAX_NOTE_CONTENT_LENGTH,
+  MAX_TODO_DESCRIPTION_LENGTH,
+  getUtf8ByteLength,
   validateLinkInput,
   validateNoteInput,
   validateTodoInput,
@@ -58,5 +62,12 @@ describe("data model validation", () => {
     expect(() => validateLinkInput({ title: "Bad", url: "not a URL" })).toThrow(
       /Enter a valid URL/,
     );
+  });
+
+  it("counts UTF-8 bytes and enforces record field limits", () => {
+    expect(getUtf8ByteLength("hello 😀")).toBe(10);
+    expect(() => validateTodoInput({ title: "Task", description: "é".repeat(MAX_TODO_DESCRIPTION_LENGTH / 2 + 1) })).toThrow(/UTF-8 bytes/);
+    expect(() => validateNoteInput({ title: "Note", content: "é".repeat(MAX_NOTE_CONTENT_LENGTH / 2 + 1) })).toThrow(/UTF-8 bytes/);
+    expect(() => validateLinkInput({ title: "Link", url: `https://a.test/${"é".repeat(MAX_LINK_URL_LENGTH / 2)}` })).toThrow(/UTF-8 bytes/);
   });
 });

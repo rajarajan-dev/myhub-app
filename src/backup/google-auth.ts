@@ -4,13 +4,18 @@ import { GOOGLE_DRIVE_APPDATA_SCOPE } from "./google-drive";
 export type ConnectedGoogleAccount = { id: string; name: string | null; email: string };
 
 const IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+const IOS_URL_SCHEME = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+const GOOGLE_DRIVE_ENABLED = process.env.EXPO_PUBLIC_GOOGLE_DRIVE_ENABLED === "true";
 
 export function getGoogleAuthSetupMessage(): string | null {
   if (Platform.OS !== "ios" && Platform.OS !== "android") {
     return "Google Drive backup is available in the iOS and Android apps.";
   }
-  if (Platform.OS === "ios" && !IOS_CLIENT_ID) {
+  if (!GOOGLE_DRIVE_ENABLED) {
+    return "Google Drive is disabled until OAuth clients, app identifiers, and signing fingerprints are configured in Google Cloud.";
+  }
+  if (Platform.OS === "ios" && (!IOS_CLIENT_ID || !IOS_URL_SCHEME)) {
     return "Add the Google iOS OAuth client ID and URL scheme to the native app configuration, then create a development build.";
   }
   return null;
@@ -51,8 +56,6 @@ export async function getGoogleAccessToken(): Promise<string> {
 }
 
 export async function disconnectGoogleAccount(): Promise<void> {
-  const setupMessage = getGoogleAuthSetupMessage();
-  if (setupMessage) return;
-  const { GoogleSignin } = await getNativeGoogleSignIn();
+  const { GoogleSignin } = await import("@react-native-google-signin/google-signin");
   await GoogleSignin.signOut();
 }

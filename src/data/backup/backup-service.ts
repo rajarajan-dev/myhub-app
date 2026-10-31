@@ -16,13 +16,11 @@ export async function createBackupSnapshot(now = new Date()): Promise<MyHubBacku
   let dataRevision = 0;
 
   await database.withExclusiveTransactionAsync(async (transaction) => {
-    const [todoRows, noteRows, linkRows] = await Promise.all([
-      transaction.getAllAsync<TodoRow>("SELECT * FROM todos ORDER BY id"),
-      transaction.getAllAsync<NoteRow>("SELECT * FROM notes ORDER BY id"),
-      transaction.getAllAsync<LinkRow>("SELECT * FROM links ORDER BY id"),
-    ]);
     const revisionRow = await transaction.getFirstAsync<{ value: string }>("SELECT value FROM app_metadata WHERE key = 'data_revision'");
     dataRevision = Number(revisionRow?.value ?? 0);
+    const todoRows = await transaction.getAllAsync<TodoRow>("SELECT * FROM todos ORDER BY id");
+    const noteRows = await transaction.getAllAsync<NoteRow>("SELECT * FROM notes ORDER BY id");
+    const linkRows = await transaction.getAllAsync<LinkRow>("SELECT * FROM links ORDER BY id");
     snapshot = {
       todos: todoRows.map((row) => ({
         id: row.id, title: row.title, description: row.description, dueDate: row.due_date, dueTime: row.due_time,
@@ -75,6 +73,50 @@ export async function replaceDataFromBackup(backup: MyHubBackup): Promise<void> 
     for (const link of safeBackup.data.links) {
       await transaction.runAsync(
         "INSERT INTO links (id, title, url, description, is_favorite, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        link.id, link.title, link.url, link.description, link.isFavorite ? 1 : 0, link.createdAt, link.updatedAt, link.deletedAt,
+      );
+    }
+  });
+}
+
+export async function mergeDataFromBackup(backup: MyHubBackup): Promise<void> {
+  const safeBackup = parseBackup(JSON.stringify(backup));
+  if (safeBackup.schemaVersion > CURRENT_SCHEMA_VERSION) {
+    throw new Error("This backup was created by a newer version of MyHub. Update the app before importing it.");
+  }
+
+  const database = await getDatabase();
+  await database.withExclusiveTransactionAsync(async (transaction) => {
+    for (const todo of safeBackup.data.todos) {
+      await transaction.runAsync(
+        `INSERT INTO todos (id, title, description, due_date, due_time, priority, is_completed, is_today, is_important, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, due_date=excluded.due_date,
+           due_time=excluded.due_time, priority=excluded.priority, is_completed=excluded.is_completed, is_today=excluded.is_today,
+           is_important=excluded.is_important, created_at=excluded.created_at, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
+         WHERE excluded.updated_at >= todos.updated_at`,
+        todo.id, todo.title, todo.description, todo.dueDate, todo.dueTime, todo.priority,
+        todo.isCompleted ? 1 : 0, todo.isToday ? 1 : 0, todo.isImportant ? 1 : 0,
+        todo.createdAt, todo.updatedAt, todo.deletedAt,
+      );
+    }
+    for (const note of safeBackup.data.notes) {
+      await transaction.runAsync(
+        `INSERT INTO notes (id, title, content, is_pinned, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET title=excluded.title, content=excluded.content, is_pinned=excluded.is_pinned,
+           created_at=excluded.created_at, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
+         WHERE excluded.updated_at >= notes.updated_at`,
+        note.id, note.title, note.content, note.isPinned ? 1 : 0, note.createdAt, note.updatedAt, note.deletedAt,
+      );
+    }
+    for (const link of safeBackup.data.links) {
+      await transaction.runAsync(
+        `INSERT INTO links (id, title, url, description, is_favorite, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET title=excluded.title, url=excluded.url, description=excluded.description,
+           is_favorite=excluded.is_favorite, created_at=excluded.created_at, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
+         WHERE excluded.updated_at >= links.updated_at`,
         link.id, link.title, link.url, link.description, link.isFavorite ? 1 : 0, link.createdAt, link.updatedAt, link.deletedAt,
       );
     }

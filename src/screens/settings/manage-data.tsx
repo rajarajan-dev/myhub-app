@@ -5,7 +5,7 @@ import { ScrollView, View } from "react-native";
 import { Button, Card, Dialog, Divider, IconButton, Snackbar, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getBackupCounts, type MyHubBackup } from "@/data/backup/backup-format";
-import { chooseBackupFile, exportBackupFile, replaceWithBackup } from "@/backup/local-backups";
+import { chooseBackupFile, exportBackupFile, mergeBackup, replaceWithBackup } from "@/backup/local-backups";
 import { getManageDataCopy } from "@/localization/screens/manage-data";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 
@@ -59,6 +59,22 @@ export default function ManageDataScreen() {
     }
   };
 
+  const confirmMerge = async () => {
+    if (!backup) return;
+    setWorking(true);
+    try {
+      await mergeBackup(backup);
+      setBackup(null);
+      setMessage(copy.success);
+      setMessageVisible(true);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : copy.error);
+      setMessageVisible(true);
+    } finally {
+      setWorking(false);
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
       <View className="flex-row items-center px-3 pt-1">
@@ -89,10 +105,13 @@ export default function ManageDataScreen() {
         <Dialog.Content>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{copy.previewBody}</Text>
           {backup ? <Text variant="labelLarge" style={{ marginTop: 14 }}>{copy.counts(getBackupCounts(backup).todos, getBackupCounts(backup).notes, getBackupCounts(backup).links)}</Text> : null}
+          <View style={{ marginTop: 16, gap: 8 }}>
+            <Button mode="outlined" onPress={confirmMerge} disabled={working}>{copy.merge}</Button>
+            <Button mode="contained" buttonColor={theme.colors.error} onPress={confirmReplace} disabled={working}>{copy.replace}</Button>
+          </View>
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={() => setBackup(null)} disabled={working}>{copy.cancel}</Button>
-          <Button onPress={confirmReplace} disabled={working} textColor={theme.colors.error}>{copy.replace}</Button>
         </Dialog.Actions>
       </Dialog>
       <Snackbar visible={messageVisible} onDismiss={() => setMessageVisible(false)}>{message}</Snackbar>

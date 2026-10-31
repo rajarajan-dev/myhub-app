@@ -1,3 +1,5 @@
+import { compressBackupForDrive, decompressDriveBackup, MAX_COMPRESSED_BACKUP_ENVELOPE_BYTES } from "./compressed-backup";
+
 export const GOOGLE_DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
@@ -33,19 +35,27 @@ function countValue(value: string | undefined): number {
 }
 
 export async function listDriveBackups(accessToken: string, fetcher: DriveFetch = fetch): Promise<DriveBackupFile[]> {
-  const query = new URLSearchParams({
-    spaces: "appDataFolder",
-    pageSize: "100",
-    orderBy: "modifiedTime desc",
-    q: "trashed = false and appProperties has { key='myhubBackup' and value='true' } and appProperties has { key='uploadComplete' and value='true' }",
-    fields: "files(id,name,modifiedTime,size,appProperties)",
-  });
-  const response = await fetcher(`${DRIVE_API}?${query.toString()}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  await requireOk(response, "list backups");
-  const payload = await response.json() as { files?: Array<{ id: string; name: string; modifiedTime?: string; size?: string; appProperties?: Record<string, string> }> };
-  return (payload.files ?? []).filter((file) => file.id && file.name).map((file) => ({
+  const files: { id: string; name: string; modifiedTime?: string; size?: string; appProperties?: Record<string, string> }[] = [];
+  let pageToken: string | undefined;
+  do {
+    const query = new URLSearchParams({
+      spaces: "appDataFolder",
+      pageSize: "100",
+      orderBy: "modifiedTime desc",
+      q: "trashed = false and appProperties has { key='myhubBackup' and value='true' } and appProperties has { key='uploadComplete' and value='true' }",
+      fields: "nextPageToken,files(id,name,modifiedTime,size,appProperties)",
+    });
+    if (pageToken) query.set("pageToken", pageToken);
+    const response = await fetcher(`${DRIVE_API}?${query.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    await requireOk(response, "list backups");
+    const payload = await response.json() as { nextPageToken?: string; files?: { id: string; name: string; modifiedTime?: string; size?: string; appProperties?: Record<string, string> }[] };
+    files.push(...(payload.files ?? []));
+    pageToken = payload.nextPageToken;
+  } while (pageToken);
+
+  return files.filter((file) => file.id && file.name).map((file) => ({
     id: file.id,
     name: file.name,
     modifiedTime: file.modifiedTime ?? "",
@@ -66,6 +76,7 @@ export async function uploadDriveBackup(
   fetcher: DriveFetch = fetch,
 ): Promise<DriveBackupFile> {
   const filename = `MyHub backup ${exportedAt.replace(/[:.]/g, "-")}.json`;
+  const drivePayload = compressBackupForDrive(json);
   const metadata = {
     name: filename,
     mimeType: "application/json",
@@ -94,11 +105,19 @@ export async function uploadDriveBackup(
   const contentResponse = await fetcher(uploadUrl, {
     method: "PUT",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: json,
+    body: drivePayload,
   });
   await requireOk(contentResponse, "upload backup data");
   const uploaded = await contentResponse.json() as { id?: string; name?: string; modifiedTime?: string; size?: string; appProperties?: Record<string, string> };
   if (!uploaded.id) throw new DriveBackupError("Google Drive completed the upload without returning a backup ID.");
+
+  const verifyResponse = await fetcher(`${DRIVE_API}/${encodeURIComponent(uploaded.id)}?alt=media`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  await requireOk(verifyResponse, "verify backup contents");
+  if ((await verifyResponse.text()) !== drivePayload) {
+    throw new DriveBackupError("The uploaded backup did not match the local snapshot. The previous backups are unchanged.");
+  }
 
   const finalizeResponse = await fetcher(`${DRIVE_API}/${encodeURIComponent(uploaded.id)}?fields=id,name,modifiedTime,size,appProperties`, {
     method: "PATCH",
@@ -115,7 +134,7 @@ export async function uploadDriveBackup(
     id: uploaded.id,
     name: finalized.name ?? uploaded.name ?? filename,
     modifiedTime: finalized.modifiedTime ?? uploaded.modifiedTime ?? exportedAt,
-    size: finalized.size ?? uploaded.size ?? String(json.length),
+    size: finalized.size ?? uploaded.size ?? String(drivePayload.length),
     counts,
   };
 }
@@ -125,5 +144,13 @@ export async function downloadDriveBackup(accessToken: string, fileId: string, f
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   await requireOk(response, "download backup");
-  return response.text();
+  const contentLength = Number(response.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_COMPRESSED_BACKUP_ENVELOPE_BYTES) {
+    throw new DriveBackupError("This backup is too large to download safely.");
+  }
+  const contents = await response.text();
+  if (contents.length > MAX_COMPRESSED_BACKUP_ENVELOPE_BYTES) {
+    throw new DriveBackupError("This backup is too large to download safely.");
+  }
+  return decompressDriveBackup(contents);
 }

@@ -67,7 +67,7 @@ Define enums and nullability explicitly in the schema and TypeScript model. Vali
 
 For merge, use stable IDs to prevent duplicates. Define a deterministic same-ID conflict policy before implementation; make the outcome understandable and test it. Do not silently replace the entire local database when the user selected merge.
 
-Treat imported files as untrusted input: enforce a reasonable file-size limit, reject malformed or unsupported future versions, validate URLs and enum values, and avoid executing imported SQL.
+Treat imported files as untrusted input: enforce a 50 MiB UTF-8 backup limit, at most 100,000 records per collection, 10,000 UTF-8 bytes per todo description, 100,000 per note body, and 8,192 per link URL. Reject malformed or unsupported future versions, validate URLs and enum values, and never execute imported SQL.
 
 ## Google Drive backup
 
@@ -77,6 +77,7 @@ Treat imported files as untrusted input: enforce a reasonable file-size limit, r
 - Keep access and refresh tokens in platform secure storage, never in SQLite, logs, or exported backup metadata.
 - Show connection state, last successful backup time, and actionable errors. Local SQLite reads and writes must continue when Drive is signed out or offline.
 - Reuse the versioned JSON backup format for Drive so local export/import and Drive restore share validation and migration code.
+- Gzip Drive payloads while keeping local exports as portable JSON. Enforce the decompressed byte limit during Drive restore.
 - Do not ask for Drive permission during onboarding.
 
 ### Future multi-device sync
@@ -116,3 +117,16 @@ Do not imply that a one-way backup is live synchronization.
 - Install Expo-compatible packages with `npx expo install <package>` (or `bunx expo install` in a Bun project).
 - Configure native behavior through app config and config plugins. Do not hand-edit generated `ios/` or `android/` folders.
 - Run lint, typecheck, and relevant unit tests before completing each implementation phase.
+
+## Current implementation notes
+
+- The SQLite schema is version 2. Database triggers increment `app_metadata.data_revision` whenever a todo, note, or link changes. Backup snapshots carry this revision so the UI can detect edits made while an upload is running.
+- `src/data/backup/backup-format.ts` is the shared versioned JSON contract and validates every record, ID, enum, timestamp, URL, collection size, and format version before export or restore.
+- Backups are limited to 50 MiB measured as UTF-8 bytes. Record-count and field-byte limits are enforced at the data validation boundary; Google Drive transports a versioned gzip payload and still accepts earlier uncompressed snapshots.
+- `src/data/backup/backup-service.ts` reads all records, including deletion tombstones, from one SQLite transaction. Replace and merge operations are transactional. Merge keeps the later `updatedAt` record for a matching ID; equal timestamps choose the imported record.
+- Local export uses the native share sheet. Import previews record counts and offers merge or replace. Before either operation, MyHub saves a private recovery JSON file under the app documents directory.
+- Drive backups are explicit user actions. Each upload creates a separate snapshot in the Google Drive `appDataFolder`; the client downloads the uploaded file and compares it with the source before marking it complete. Restore previews counts and replaces local content only after confirmation. Old Drive snapshots are retained; automatic sync and conflict resolution are out of scope.
+- SQLite migrations are numbered and guarded by `PRAGMA user_version`; the backup format has its own format version and captures the source schema version. Restore uses an exclusive SQLite transaction, and Drive uploads remain hidden from the app until server-side content verification succeeds.
+- Google Sign-In uses the native `@react-native-google-signin/google-signin` module and is unavailable in Expo Go. Set the Google OAuth values in the ignored `.env.local`, enable Drive access after configuring platform OAuth client IDs, app identifiers and Android signing fingerprints, then create a development build. `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME` is the reversed iOS client ID and is applied through `app.config.ts` at prebuild time. The project still needs registered `ios.bundleIdentifier` and `android.package` values before Google Cloud OAuth clients can be completed.
+- The local environment file is intentionally ignored by Git. Never commit OAuth tokens or `.env.local`.
+- Backups currently use plaintext JSON. The Drive app data folder is private to MyHub and hidden in the Drive UI, but this is not client-side end-to-end encryption. Any encryption design must use a portable recovery secret before it is enabled for real user data.

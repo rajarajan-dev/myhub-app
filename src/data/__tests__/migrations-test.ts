@@ -17,21 +17,32 @@ function createMigrationDatabase(version: number) {
 }
 
 describe("SQLite schema migrations", () => {
-  it("creates the initial schema in one exclusive transaction", async () => {
+  it("creates the initial schema and data revision triggers in exclusive transactions", async () => {
     const { database, transaction } = createMigrationDatabase(0);
 
     await migrateDatabase(database as never);
 
-    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(2);
     const schemaSql = transaction.execAsync.mock.calls[0]?.[0] ?? "";
     expect(schemaSql).toContain("CREATE TABLE todos");
     expect(schemaSql).toContain("CREATE TABLE notes");
     expect(schemaSql).toContain("CREATE TABLE links");
     expect(schemaSql).toContain("CREATE TABLE app_metadata");
     expect(schemaSql).toContain("deleted_at TEXT");
+    const revisionSql = transaction.execAsync.mock.calls[2]?.[0] ?? "";
+    expect(revisionSql).toContain("todos_data_revision_insert");
+    expect(revisionSql).toContain("notes_data_revision_update");
+    expect(revisionSql).toContain("links_data_revision_delete");
     expect(transaction.execAsync).toHaveBeenLastCalledWith(
       `PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`,
     );
+  });
+
+  it("adds data revision triggers to an existing version 1 database", async () => {
+    const { database, transaction } = createMigrationDatabase(1);
+    await migrateDatabase(database as never);
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(transaction.execAsync.mock.calls[0]?.[0]).toContain("data_revision");
   });
 
   it("does nothing when the database is already current", async () => {

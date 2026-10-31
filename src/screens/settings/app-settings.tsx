@@ -16,47 +16,47 @@ import {
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
-import type { AppSettings, DefaultView, DateFormatPreference, ThemePreference } from "@/settings/app-settings";
+import type { AppSettings, DefaultView, DateFormatPreference, ThemePreference, LanguagePreference } from "@/settings/app-settings";
+import { getAppSettingsCopy } from "@/localization/screens/app-settings";
 
 type ChoiceSetting = "theme" | "defaultView" | "dateFormat" | "language";
 type ChoiceValue = string;
-
-const CHOICES: Record<ChoiceSetting, readonly { value: ChoiceValue; label: string }[]> = {
-  theme: [
-    { value: "system", label: "System" },
-    { value: "light", label: "Light" },
-    { value: "dark", label: "Dark" },
-  ],
-  defaultView: [
-    { value: "dashboard", label: "Dashboard" },
-    { value: "todos", label: "Todos" },
-    { value: "notes", label: "Notes" },
-    { value: "links", label: "Links" },
-  ],
-  dateFormat: [
-    { value: "system", label: "System default" },
-    { value: "dd-mm-yyyy", label: "DD/MM/YYYY" },
-    { value: "mm-dd-yyyy", label: "MM/DD/YYYY" },
-    { value: "yyyy-mm-dd", label: "YYYY-MM-DD" },
-  ],
-  language: [{ value: "en", label: "English" }],
-};
-
-const TITLES: Record<ChoiceSetting, string> = {
-  theme: "Theme",
-  defaultView: "Default View",
-  dateFormat: "Date Format",
-  language: "Language",
-};
-
-function getChoiceLabel(setting: ChoiceSetting, value: string): string {
-  return CHOICES[setting].find((choice) => choice.value === value)?.label ?? value;
-}
 
 export default function AppSettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { settings, updateSettings } = useAppSettings();
+  const copy = getAppSettingsCopy(settings.language);
+  const choices: Record<ChoiceSetting, readonly { value: ChoiceValue; label: string }[]> = {
+    theme: [
+      { value: "system", label: copy.system },
+      { value: "light", label: copy.light },
+      { value: "dark", label: copy.dark },
+    ],
+    defaultView: [
+      { value: "dashboard", label: copy.dashboard },
+      { value: "todos", label: copy.todos },
+      { value: "notes", label: copy.notes },
+      { value: "links", label: copy.links },
+    ],
+    dateFormat: [
+      { value: "system", label: copy.systemDefault },
+      { value: "dd-mm-yyyy", label: "DD/MM/YYYY" },
+      { value: "mm-dd-yyyy", label: "MM/DD/YYYY" },
+      { value: "yyyy-mm-dd", label: "YYYY-MM-DD" },
+    ],
+    language: [
+      { value: "en", label: "English" },
+      { value: "ta", label: "தமிழ்" },
+      { value: "hi", label: "हिन्दी" },
+    ],
+  };
+  const choiceTitles: Record<ChoiceSetting, string> = {
+    theme: copy.theme,
+    defaultView: copy.defaultView,
+    dateFormat: copy.dateFormat,
+    language: copy.language,
+  };
   const [activeChoice, setActiveChoice] = useState<ChoiceSetting | null>(null);
   const [snackbar, setSnackbar] = useState("");
 
@@ -67,12 +67,12 @@ export default function AppSettingsScreen() {
         ? { defaultView: value as DefaultView }
         : setting === "dateFormat"
           ? { dateFormat: value as DateFormatPreference }
-          : { language: "en" };
+          : { language: value as LanguagePreference };
     try {
       await updateSettings(update);
       setActiveChoice(null);
     } catch {
-      setSnackbar("Your preference could not be saved.");
+      setSnackbar(copy.saveError);
     }
   };
 
@@ -82,48 +82,48 @@ export default function AppSettingsScreen() {
     <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
       <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 4 }}>
-        <IconButton icon="arrow-left" accessibilityLabel="Back" onPress={() => router.back()} />
+        <IconButton icon="arrow-left" accessibilityLabel={copy.back} onPress={() => router.back()} />
         <Text variant="titleMedium" style={{ flex: 1, textAlign: "center", marginRight: 48, fontFamily: "Inter_600SemiBold" }}>
-          App Settings
+          {copy.title}
         </Text>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28 }}>
         <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 18 }}>
-          Customize how MyHub looks and behaves.
+          {copy.subtitle}
         </Text>
         <Card mode="contained" style={{ borderRadius: 8, backgroundColor: theme.colors.surface }}>
           <List.Item
-            title="Theme"
-            description="Choose system, light, or dark appearance"
+            title={copy.theme}
+            description={copy.themeDescription}
             onPress={() => openChoice("theme")}
             left={({ color }) => <List.Icon icon="theme-light-dark" color={color} />}
-            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{getChoiceLabel("theme", settings.theme)}</Text>}
+            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{choices.theme.find((choice) => choice.value === settings.theme)?.label}</Text>}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
             style={{ paddingLeft: 16 }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
-            title="Default View"
-            description="Tab shown when MyHub opens"
+            title={copy.defaultView}
+            description={copy.defaultViewDescription}
             onPress={() => openChoice("defaultView")}
             left={({ color }) => <List.Icon icon="home-outline" color={color} />}
-            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{getChoiceLabel("defaultView", settings.defaultView)}</Text>}
+            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{choices.defaultView.find((choice) => choice.value === settings.defaultView)?.label}</Text>}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
             style={{ paddingLeft: 16 }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
-            title="Show Completed Todos"
-            description="Include completed items in the All list"
+            title={copy.showCompleted}
+            description={copy.showCompletedDescription}
             left={({ color }) => <List.Icon icon="check-all" color={color} />}
             right={() => (
               <Switch
                 value={settings.showCompletedTodos}
                 onValueChange={(value) => {
-                  void updateSettings({ showCompletedTodos: value }).catch(() => setSnackbar("Your preference could not be saved."));
+                  void updateSettings({ showCompletedTodos: value }).catch(() => setSnackbar(copy.saveError));
                 }}
-                accessibilityLabel="Show Completed Todos"
+                accessibilityLabel={copy.showCompleted}
               />
             )}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
@@ -132,25 +132,25 @@ export default function AppSettingsScreen() {
         </Card>
 
         <Text variant="titleSmall" style={{ fontFamily: "Inter_600SemiBold", marginTop: 24, marginBottom: 12 }}>
-          Regional preferences
+          {copy.regional}
         </Text>
         <Card mode="contained" style={{ borderRadius: 8, backgroundColor: theme.colors.surface }}>
           <List.Item
-            title="Date Format"
-            description="Format dates shown in the app"
+            title={copy.dateFormat}
+            description={copy.dateFormatDescription}
             onPress={() => openChoice("dateFormat")}
             left={({ color }) => <List.Icon icon="calendar-month-outline" color={color} />}
-            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{getChoiceLabel("dateFormat", settings.dateFormat)}</Text>}
+            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{choices.dateFormat.find((choice) => choice.value === settings.dateFormat)?.label}</Text>}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
             style={{ paddingLeft: 16 }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
-            title="Language"
-            description="Currently available language"
+            title={copy.language}
+            description={copy.languageDescription}
             onPress={() => openChoice("language")}
             left={({ color }) => <List.Icon icon="translate" color={color} />}
-            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>English</Text>}
+            right={() => <Text variant="bodySmall" style={{ alignSelf: "center", color: theme.colors.onSurfaceVariant }}>{choices.language.find((choice) => choice.value === settings.language)?.label}</Text>}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
             style={{ paddingLeft: 16 }}
           />
@@ -158,14 +158,14 @@ export default function AppSettingsScreen() {
       </ScrollView>
 
       <Dialog visible={activeChoice !== null} onDismiss={() => setActiveChoice(null)} style={{ borderRadius: 12 }}>
-        <Dialog.Title>{activeChoice ? TITLES[activeChoice] : ""}</Dialog.Title>
+        <Dialog.Title>{activeChoice ? choiceTitles[activeChoice] : ""}</Dialog.Title>
         <Dialog.Content>
           {activeChoice ? (
             <RadioButton.Group
               value={String(settings[activeChoice] ?? "en")}
               onValueChange={(value) => void saveChoice(activeChoice, value)}
             >
-              {CHOICES[activeChoice].map((choice) => (
+              {choices[activeChoice].map((choice) => (
                 <RadioButton.Item key={choice.value} label={choice.label} value={choice.value} />
               ))}
             </RadioButton.Group>

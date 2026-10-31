@@ -7,24 +7,27 @@ import { Card, Divider, IconButton, List, Text, useTheme } from "react-native-pa
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS, APP_NAME } from "@/constants/app";
 import { DEVELOPER_CONTACT } from "@/constants/settings";
+import { getAboutCopy } from "@/localization/screens/about";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
 
-const APP_DESCRIPTION = "Organize your todos, notes and useful links in one place.";
-const APP_VERSION = Constants.expoConfig?.version ?? "Unavailable";
+const APP_VERSION = Constants.expoConfig?.version;
 
 export default function AboutScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const { settings } = useAppSettings();
+  const copy = getAboutCopy(settings.language);
 
   return (
     <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
       <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 4 }}>
-        <IconButton icon="arrow-left" accessibilityLabel="Back" onPress={() => router.back()} />
+        <IconButton icon="arrow-left" accessibilityLabel={copy.back} onPress={() => router.back()} />
         <Text
           variant="titleMedium"
           style={{ flex: 1, textAlign: "center", marginRight: 48, fontFamily: "Inter_600SemiBold" }}
         >
-          About
+          {copy.title}
         </Text>
       </View>
 
@@ -57,34 +60,34 @@ export default function AboutScreen() {
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant, textAlign: "center", marginTop: 8, maxWidth: 300 }}
           >
-            {APP_DESCRIPTION}
+            {copy.description}
           </Text>
         </View>
 
         <Card mode="contained" style={{ borderRadius: 8, backgroundColor: theme.colors.surface }}>
           <List.Item
-            title="Version"
-            description={APP_VERSION}
+            title={copy.version}
+            description={APP_VERSION ?? copy.unavailable}
             left={({ color }) => <List.Icon icon="information-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
-            title="Available on"
-            description="iOS and Android"
+            title={copy.availableOn}
+            description={copy.platforms}
             left={({ color }) => <List.Icon icon="cellphone" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
-            title="Developer"
+            title={copy.developer}
             description={DEVELOPER_CONTACT.name}
             left={({ color }) => <List.Icon icon="account-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
-            title="Email"
+            title={copy.email}
             description={DEVELOPER_CONTACT.email}
             left={({ color }) => <List.Icon icon="email-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}

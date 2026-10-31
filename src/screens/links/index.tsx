@@ -20,6 +20,8 @@ import {
   useTheme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { getLinksCopy } from "@/localization/screens/links";
 import {
   deleteLink as deleteLinkRecord,
   filterLinks,
@@ -32,6 +34,8 @@ import {
 
 export default function LinksScreen() {
   const theme = useTheme();
+  const { settings } = useAppSettings();
+  const copy = getLinksCopy(settings.language);
   const [links, setLinks] = useState<LinkRecord[]>([]);
   const [filter, setFilter] = useState<LinkFilter>("all");
   const [search, setSearch] = useState("");
@@ -54,11 +58,11 @@ export default function LinksScreen() {
       );
       setError("");
     } catch {
-      setError("Links could not be loaded. Please try again.");
+      setError(copy.loadError);
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [copy.loadError, filter]);
 
   useEffect(() => {
     void Promise.resolve().then(loadLinks);
@@ -103,13 +107,13 @@ export default function LinksScreen() {
       const repository = (await getDataLayer()).links;
       const result = await saveLinkRecord(repository, form, editingLink);
       setDialogVisible(false);
-      setSnackbar(result === "updated" ? "Link updated" : "Link saved");
+      setSnackbar(result === "updated" ? copy.updated : copy.saved);
       await loadLinks();
     } catch (caughtError) {
       setSnackbar(
         caughtError instanceof DataValidationError
-          ? caughtError.message
-          : "The link could not be saved. Please try again.",
+          ? caughtError.field === "title" ? copy.invalidTitle : copy.invalidUrl
+          : copy.saveError,
       );
     } finally {
       setSaving(false);
@@ -121,17 +125,17 @@ export default function LinksScreen() {
       await toggleLinkFavorite((await getDataLayer()).links, link);
       await loadLinks();
     } catch {
-      setSnackbar("Favorite status could not be updated.");
+      setSnackbar(copy.favoriteError);
     }
   };
 
   const deleteLink = async (link: LinkRecord) => {
     try {
       await deleteLinkRecord((await getDataLayer()).links, link);
-      setSnackbar("Link deleted");
+      setSnackbar(copy.deleted);
       await loadLinks();
     } catch {
-      setSnackbar("The link could not be deleted.");
+      setSnackbar(copy.deleteError);
     }
   };
 
@@ -139,7 +143,7 @@ export default function LinksScreen() {
     try {
       await Linking.openURL(url);
     } catch {
-      setSnackbar("This link could not be opened.");
+      setSnackbar(copy.openError);
     }
   };
 
@@ -209,21 +213,21 @@ export default function LinksScreen() {
           }
           size={20}
           accessibilityLabel={
-            item.isFavorite ? "Remove from favourites" : "Add to favourites"
+            item.isFavorite ? copy.removeFavorite : copy.addFavorite
           }
           onPress={() => void toggleFavorite(item)}
         />
         <IconButton
           icon="pencil-outline"
           size={20}
-          accessibilityLabel={`Edit ${item.title}`}
+          accessibilityLabel={copy.editItem.replace("{title}", item.title)}
           onPress={() => openEditDialog(item)}
         />
         <IconButton
           icon="delete-outline"
           iconColor={APP_COLORS.highPriority}
           size={20}
-          accessibilityLabel={`Delete ${item.title}`}
+          accessibilityLabel={copy.deleteItem.replace("{title}", item.title)}
           onPress={() => void deleteLink(item)}
         />
       </Card.Content>
@@ -239,7 +243,7 @@ export default function LinksScreen() {
       <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
         <Text variant="headlineSmall" style={{ color: theme.colors.onSurface }}>
-          Links
+          {copy.title}
         </Text>
         <Text
           variant="bodyMedium"
@@ -249,23 +253,23 @@ export default function LinksScreen() {
             color: theme.colors.onSurfaceVariant,
           }}
         >
-          Keep useful websites close at hand.
+          {copy.subtitle}
         </Text>
         <TextInput
           mode="outlined"
-          placeholder="Search links"
+          placeholder={copy.search}
           value={search}
           onChangeText={setSearch}
           left={<TextInput.Icon icon="magnify" />}
           style={{ marginBottom: 14, backgroundColor: theme.colors.surface }}
-          accessibilityLabel="Search links"
+          accessibilityLabel={copy.search}
         />
         <SegmentedButtons
           value={filter}
           onValueChange={(value) => setFilter(value as LinkFilter)}
           buttons={[
-            { value: "all", label: "All" },
-            { value: "favorites", label: "Favourites" },
+            { value: "all", label: copy.all },
+            { value: "favorites", label: copy.favorites },
           ]}
           style={{ marginBottom: 16 }}
         />
@@ -294,7 +298,7 @@ export default function LinksScreen() {
                 void loadLinks();
               }}
             >
-              Retry
+              {copy.retry}
             </Button>
           </View>
         ) : visibleLinks.length ? (
@@ -335,11 +339,7 @@ export default function LinksScreen() {
               variant="titleMedium"
               style={{ fontFamily: "Inter_600SemiBold" }}
             >
-              {search
-                ? "No matching links"
-                : filter === "favorites"
-                  ? "No favourites yet"
-                  : "No links saved yet"}
+              {search ? copy.noMatch : filter === "favorites" ? copy.noFavorites : copy.empty}
             </Text>
             <Text
               variant="bodyMedium"
@@ -349,9 +349,7 @@ export default function LinksScreen() {
                 textAlign: "center",
               }}
             >
-              {search
-                ? "Try another search."
-                : "Save websites and resources to find them here."}
+              {search ? copy.trySearch : copy.emptyDescription}
             </Text>
           </View>
         )}
@@ -359,7 +357,7 @@ export default function LinksScreen() {
 
       <FAB
         icon="plus"
-        label="Add link"
+        label={copy.add}
         color={APP_COLORS.white}
         style={{
           position: "absolute",
@@ -368,7 +366,7 @@ export default function LinksScreen() {
           backgroundColor: APP_COLORS.primary,
         }}
         onPress={openCreateDialog}
-        accessibilityLabel="Add link"
+        accessibilityLabel={copy.add}
       />
 
       <Dialog
@@ -379,10 +377,10 @@ export default function LinksScreen() {
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <Dialog.Title>{editingLink ? "Edit Link" : "Add Link"}</Dialog.Title>
+          <Dialog.Title>{editingLink ? copy.edit : copy.create}</Dialog.Title>
           <Dialog.Content>
             <TextInput
-              label="Title"
+              label={copy.titleLabel}
               mode="outlined"
               value={form.title}
               onChangeText={(title) =>
@@ -398,7 +396,7 @@ export default function LinksScreen() {
               }}
             />
             <TextInput
-              label="URL"
+              label={copy.urlLabel}
               mode="outlined"
               value={form.url}
               onChangeText={(url) =>
@@ -416,7 +414,7 @@ export default function LinksScreen() {
               }}
             />
             <TextInput
-              label="Description (optional)"
+              label={copy.descriptionLabel}
               mode="outlined"
               value={form.description}
               onChangeText={(description) =>
@@ -431,14 +429,14 @@ export default function LinksScreen() {
             />
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setDialogVisible(false)}>{copy.cancel}</Button>
             <Button
               mode="contained"
               onPress={() => void saveLink()}
               loading={saving}
               disabled={saving}
             >
-              Save
+              {copy.save}
             </Button>
           </Dialog.Actions>
         </KeyboardAvoidingView>

@@ -23,6 +23,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
+import { getNotesCopy } from "@/localization/screens/notes";
 import {
   deleteNote,
   filterNotes,
@@ -34,16 +35,17 @@ import {
   type NoteForm,
 } from "./notes.logic";
 
-function formatUpdatedAt(value: string, dateFormat: DateFormatPreference): string {
+function formatUpdatedAt(value: string, dateFormat: DateFormatPreference, language: "en" | "ta" | "hi"): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-  return formatAppDate(localDate, dateFormat);
+  return formatAppDate(localDate, dateFormat, language);
 }
 
 export default function NotesScreen() {
   const theme = useTheme();
   const { settings } = useAppSettings();
+  const copy = getNotesCopy(settings.language);
   const [notes, setNotes] = useState<Note[]>([]);
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [search, setSearch] = useState("");
@@ -68,11 +70,11 @@ export default function NotesScreen() {
       setNotes(result);
       setError("");
     } catch {
-      setError("Notes could not be loaded. Please try again.");
+      setError(copy.loadError);
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [copy.loadError, filter]);
 
   useEffect(() => {
     void Promise.resolve().then(loadNotes);
@@ -131,13 +133,13 @@ export default function NotesScreen() {
       const repository = (await getDataLayer()).notes;
       const result = await saveNote(repository, form, editingNote);
       setFormVisible(false);
-      setSnackbar(result === "updated" ? "Note updated" : "Note saved");
+      setSnackbar(result === "updated" ? copy.updated : copy.saved);
       await loadNotes();
     } catch (caughtError) {
       setSnackbar(
         caughtError instanceof DataValidationError
-          ? caughtError.message
-          : "The note could not be saved. Please try again.",
+          ? copy.invalidTitle
+          : copy.saveError,
       );
     } finally {
       setSaving(false);
@@ -152,7 +154,7 @@ export default function NotesScreen() {
       }
       await loadNotes();
     } catch {
-      setSnackbar("Pin status could not be updated.");
+      setSnackbar(copy.pinError);
     }
   };
 
@@ -162,10 +164,10 @@ export default function NotesScreen() {
       await deleteNote((await getDataLayer()).notes, detailNote);
       setDeleteConfirmationVisible(false);
       setDetailNote(null);
-      setSnackbar("Note deleted");
+      setSnackbar(copy.deleted);
       await loadNotes();
     } catch {
-      setSnackbar("The note could not be deleted.");
+      setSnackbar(copy.deleteError);
     }
   };
 
@@ -200,17 +202,17 @@ export default function NotesScreen() {
               {item.title}
             </Text>
             <Text variant="bodySmall" numberOfLines={1} style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
-              {preview || "No content"}
+              {preview || copy.noContent}
             </Text>
             <Text variant="labelSmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
-              {formatUpdatedAt(item.updatedAt, settings.dateFormat)}
+              {formatUpdatedAt(item.updatedAt, settings.dateFormat, settings.language)}
             </Text>
           </View>
           <IconButton
             icon={item.isPinned ? "star" : "star-outline"}
             iconColor={item.isPinned ? APP_COLORS.notes : APP_COLORS.textPlaceholder}
             size={20}
-            accessibilityLabel={item.isPinned ? "Unpin note" : "Pin note"}
+            accessibilityLabel={item.isPinned ? copy.unpin : copy.pin}
             onPress={() => void handleTogglePinned(item)}
           />
         </Card.Content>
@@ -223,24 +225,24 @@ export default function NotesScreen() {
       <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
         <Text variant="headlineSmall" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
-          Notes
+          {copy.title}
         </Text>
         <TextInput
           mode="outlined"
-          placeholder="Search notes"
+          placeholder={copy.search}
           value={search}
           onChangeText={setSearch}
           left={<TextInput.Icon icon="magnify" />}
           style={{ marginBottom: 14, backgroundColor: theme.colors.surface }}
-          accessibilityLabel="Search notes"
+          accessibilityLabel={copy.search}
         />
         <SegmentedButtons
           value={filter}
           onValueChange={selectFilter}
           buttons={[
-            { value: "all", label: "All" },
-            { value: "pinned", label: "Pinned" },
-            { value: "recent", label: "Recent" },
+            { value: "all", label: copy.all },
+            { value: "pinned", label: copy.pinned },
+            { value: "recent", label: copy.recent },
           ]}
           style={{ marginBottom: 16 }}
         />
@@ -252,7 +254,7 @@ export default function NotesScreen() {
         ) : error ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
             <Text style={{ color: theme.colors.error, textAlign: "center" }}>{error}</Text>
-            <Button onPress={() => { setLoading(true); void loadNotes(); }}>Retry</Button>
+            <Button onPress={() => { setLoading(true); void loadNotes(); }}>{copy.retry}</Button>
           </View>
         ) : visibleNotes.length ? (
           <FlatList
@@ -268,10 +270,10 @@ export default function NotesScreen() {
               <MaterialCommunityIcons name="note-text-outline" size={30} color={APP_COLORS.notes} />
             </View>
             <Text variant="titleMedium" style={{ fontFamily: "Inter_600SemiBold" }}>
-              {search ? "No matching notes" : filter === "pinned" ? "No pinned notes" : "No notes yet"}
+              {search ? copy.noMatch : filter === "pinned" ? copy.noPinned : copy.empty}
             </Text>
             <Text variant="bodyMedium" style={{ marginTop: 6, color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
-              {search ? "Try another search." : "Capture ideas and keep useful information here."}
+              {search ? copy.trySearch : copy.emptyDescription}
             </Text>
           </View>
         )}
@@ -279,19 +281,19 @@ export default function NotesScreen() {
 
       <FAB
         icon="plus"
-        label="Add note"
+        label={copy.add}
         color={APP_COLORS.white}
         style={{ position: "absolute", right: 20, bottom: 18, backgroundColor: APP_COLORS.primary }}
         onPress={openCreateForm}
-        accessibilityLabel="Add note"
+        accessibilityLabel={copy.add}
       />
 
       <Dialog visible={formVisible} onDismiss={dismissFormOrKeyboard} style={{ borderRadius: 8 }}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <Dialog.Title>{editingNote ? "Edit Note" : "Add Note"}</Dialog.Title>
+          <Dialog.Title>{editingNote ? copy.edit : copy.create}</Dialog.Title>
           <Dialog.Content>
             <TextInput
-              label="Title"
+              label={copy.titleLabel}
               mode="outlined"
               value={form.title}
               onChangeText={(title) => setForm((current) => ({ ...current, title }))}
@@ -302,7 +304,7 @@ export default function NotesScreen() {
               style={{ marginBottom: 12, backgroundColor: theme.colors.surface }}
             />
             <TextInput
-              label="Note"
+              label={copy.contentLabel}
               mode="outlined"
               value={form.content}
               onChangeText={(content) => setForm((current) => ({ ...current, content }))}
@@ -313,19 +315,19 @@ export default function NotesScreen() {
               style={{ minHeight: 180, backgroundColor: theme.colors.surface }}
             />
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-              <Text variant="bodyMedium">Pin note</Text>
+              <Text variant="bodyMedium">{copy.pin}</Text>
               <Switch
                 value={form.isPinned}
                 onValueChange={(isPinned) => setForm((current) => ({ ...current, isPinned }))}
                 color={APP_COLORS.notes}
-                accessibilityLabel="Pin note"
+                accessibilityLabel={copy.pin}
               />
             </View>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setFormVisible(false)}>Cancel</Button>
+            <Button onPress={() => setFormVisible(false)}>{copy.cancel}</Button>
             <Button mode="contained" onPress={() => void handleSave()} loading={saving} disabled={saving}>
-              Save
+              {copy.saveButton}
             </Button>
           </Dialog.Actions>
         </KeyboardAvoidingView>
@@ -337,32 +339,32 @@ export default function NotesScreen() {
             <Dialog.Title>{detailNote.title}</Dialog.Title>
             <Dialog.Content>
               <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
-                Updated {formatUpdatedAt(detailNote.updatedAt, settings.dateFormat)}
+                {copy.updatedPrefix} {formatUpdatedAt(detailNote.updatedAt, settings.dateFormat, settings.language)}
               </Text>
               <ScrollView style={{ maxHeight: 360 }}>
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>{detailNote.content || "No content"}</Text>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>{detailNote.content || copy.noContent}</Text>
               </ScrollView>
             </Dialog.Content>
             <Dialog.Actions>
               <IconButton
                 icon={detailNote.isPinned ? "star" : "star-outline"}
                 iconColor={APP_COLORS.notes}
-                accessibilityLabel={detailNote.isPinned ? "Unpin note" : "Pin note"}
+                accessibilityLabel={detailNote.isPinned ? copy.unpin : copy.pin}
                 onPress={() => void handleTogglePinned(detailNote)}
               />
-              <IconButton icon="delete-outline" iconColor={APP_COLORS.highPriority} accessibilityLabel="Delete note" onPress={() => setDeleteConfirmationVisible(true)} />
-              <Button onPress={() => openEditForm(detailNote)}>Edit</Button>
+              <IconButton icon="delete-outline" iconColor={APP_COLORS.highPriority} accessibilityLabel={copy.delete} onPress={() => setDeleteConfirmationVisible(true)} />
+              <Button onPress={() => openEditForm(detailNote)}>{copy.edit}</Button>
             </Dialog.Actions>
           </View>
         ) : null}
       </Dialog>
 
       <Dialog visible={deleteConfirmationVisible} onDismiss={() => setDeleteConfirmationVisible(false)} style={{ borderRadius: 8 }}>
-        <Dialog.Title>Delete note?</Dialog.Title>
-        <Dialog.Content><Text variant="bodyMedium">This note will be removed from your Notes list.</Text></Dialog.Content>
+        <Dialog.Title>{copy.deleteConfirmTitle}</Dialog.Title>
+        <Dialog.Content><Text variant="bodyMedium">{copy.deleteConfirmation}</Text></Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={() => setDeleteConfirmationVisible(false)}>Cancel</Button>
-          <Button textColor={APP_COLORS.highPriority} onPress={() => void handleDelete()}>Delete</Button>
+          <Button onPress={() => setDeleteConfirmationVisible(false)}>{copy.cancel}</Button>
+          <Button textColor={APP_COLORS.highPriority} onPress={() => void handleDelete()}>{copy.confirmDelete}</Button>
         </Dialog.Actions>
       </Dialog>
 
@@ -387,7 +389,7 @@ export default function NotesScreen() {
             }}
           >
             <Button icon="check" mode="text" onPress={Keyboard.dismiss}>
-              Done
+              {copy.done}
             </Button>
           </View>
         </Portal>

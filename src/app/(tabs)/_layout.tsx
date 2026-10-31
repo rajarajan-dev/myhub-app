@@ -2,11 +2,15 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router/js-tabs";
 import { APP_COLORS } from "@/constants/app";
 import { useTheme } from "react-native-paper";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { getTabsCopy } from "@/localization/screens/tabs";
 
 const TAB_ICON_SIZE = 22;
 
 export default function TabLayout() {
   const theme = useTheme();
+  const { settings } = useAppSettings();
+  const copy = getTabsCopy(settings.language);
   return (
     <Tabs
       screenOptions={{
@@ -29,8 +33,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="dashboard"
         options={{
-          title: "Home",
-          tabBarAccessibilityLabel: "Home tab",
+          title: copy.home,
+          tabBarAccessibilityLabel: copy.home,
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons
               name="home-variant-outline"
@@ -43,8 +47,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="todos"
         options={{
-          title: "Todos",
-          tabBarAccessibilityLabel: "Todos tab",
+          title: copy.todos,
+          tabBarAccessibilityLabel: copy.todos,
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons
               name="checkbox-marked-outline"
@@ -57,8 +61,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="notes"
         options={{
-          title: "Notes",
-          tabBarAccessibilityLabel: "Notes tab",
+          title: copy.notes,
+          tabBarAccessibilityLabel: copy.notes,
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons
               name="note-multiple-outline"
@@ -71,8 +75,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="links"
         options={{
-          title: "Links",
-          tabBarAccessibilityLabel: "Links tab",
+          title: copy.links,
+          tabBarAccessibilityLabel: copy.links,
           tabBarIcon: ({ color }) => (
             <MaterialCommunityIcons
               name="link-variant"

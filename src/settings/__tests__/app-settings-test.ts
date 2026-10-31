@@ -17,13 +17,13 @@ describe("app settings", () => {
       defaultView: "notes",
       showCompletedTodos: false,
       dateFormat: "dd-mm-yyyy",
-      language: "fr",
+      language: "hi",
     }))).toEqual({
       theme: "dark",
       defaultView: "notes",
       showCompletedTodos: false,
       dateFormat: "dd-mm-yyyy",
-      language: "en",
+      language: "hi",
     });
   });
 

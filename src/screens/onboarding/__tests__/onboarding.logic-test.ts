@@ -1,4 +1,4 @@
-import { ONBOARDING_ACTIONS, STORAGE_KEYS } from "../../../constants/app";
+import { STORAGE_KEYS } from "../../../constants/app";
 import type { OnboardingStorage } from "../onboarding.logic";
 import {
   clampSlideIndex,
@@ -97,16 +97,15 @@ describe("onboarding slide navigation", () => {
   });
 
   it("shows Next until the last slide, then Get Started", () => {
-    expect(getPrimaryActionLabel(0, 5, false)).toBe(ONBOARDING_ACTIONS.next);
-    expect(getPrimaryActionLabel(3, 5, false)).toBe(ONBOARDING_ACTIONS.next);
-    expect(getPrimaryActionLabel(4, 5, false)).toBe(
-      ONBOARDING_ACTIONS.getStarted,
-    );
+    expect(getPrimaryActionLabel(0, 5, false)).toBe("Next");
+    expect(getPrimaryActionLabel(3, 5, false)).toBe("Next");
+    expect(getPrimaryActionLabel(4, 5, false)).toBe("Get Started");
+    expect(getPrimaryActionLabel(0, 5, false, "ta")).toBe("அடுத்து");
   });
 
   it("shows a progress label while onboarding is being saved", () => {
     expect(getPrimaryActionLabel(4, 5, true)).toBe(
-      ONBOARDING_ACTIONS.pleaseWait,
+      "Please wait…",
     );
   });
 });

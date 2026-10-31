@@ -13,9 +13,10 @@ import {
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { DASHBOARD_COPY, DASHBOARD_FEATURES } from "@/constants/dashboard";
+import { DASHBOARD_FEATURES } from "@/constants/dashboard";
 import { getDataLayer, type LinkRecord, type Note, type Todo } from "@/data";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { getDashboardCopy } from "@/localization/screens/dashboard";
 import {
   createRecentItems,
   formatUpdatedAt,
@@ -35,6 +36,7 @@ const RECENT_ITEM_LIMIT = 4;
 export default function DashboardScreen() {
   const theme = useTheme();
   const { settings } = useAppSettings();
+  const copy = getDashboardCopy(settings.language);
   const router = useRouter();
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
@@ -55,11 +57,11 @@ export default function DashboardScreen() {
         setError("");
       }
     } catch {
-      if (isCurrent()) setError("Your dashboard could not be loaded.");
+      if (isCurrent()) setError(copy.loadError);
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, []);
+  }, [copy.loadError]);
 
   useFocusEffect(
     useCallback(() => {
@@ -72,7 +74,10 @@ export default function DashboardScreen() {
   );
 
   const counts = useMemo(() => getDashboardCounts(data), [data]);
-  const recentItems = useMemo(() => createRecentItems(data, settings.dateFormat), [data, settings.dateFormat]);
+  const recentItems = useMemo(
+    () => createRecentItems(data, settings.dateFormat, settings.language),
+    [data, settings.dateFormat, settings.language],
+  );
   const displayedItems = showAllRecent
     ? recentItems
     : recentItems.slice(0, RECENT_ITEM_LIMIT);
@@ -135,7 +140,7 @@ export default function DashboardScreen() {
             {item.subtitle}
           </Text>
           <Text variant="labelSmall" style={{ marginTop: 2, color: theme.colors.onSurfaceVariant }}>
-            {formatUpdatedAt(item.updatedAt)}
+            {formatUpdatedAt(item.updatedAt, new Date(), settings.language)}
           </Text>
         </View>
         <View
@@ -148,7 +153,7 @@ export default function DashboardScreen() {
           }}
         >
           <Text variant="labelSmall" style={{ color: item.color }}>
-            {item.type === "todo" ? "Todo" : item.type === "note" ? "Notes" : "Link"}
+            {item.type === "todo" ? copy.todo : item.type === "note" ? copy.note : copy.link}
           </Text>
         </View>
       </Card.Content>
@@ -167,17 +172,17 @@ export default function DashboardScreen() {
             variant="headlineSmall"
             style={{ flex: 1, color: theme.colors.onSurface, fontFamily: "Inter_700Bold" }}
           >
-            {getWelcomeMessage()}
+            {getWelcomeMessage(undefined, copy)}
           </Text>
           <IconButton
             icon="cog-outline"
             size={22}
-            accessibilityLabel="Settings"
+            accessibilityLabel={copy.settings}
             onPress={() => router.push("/settings")}
           />
         </View>
         <Text variant="bodySmall" style={{ marginTop: 4, color: theme.colors.onSurfaceVariant }}>
-          {DASHBOARD_COPY.title}
+          {copy.title}
         </Text>
 
         <Card
@@ -200,15 +205,15 @@ export default function DashboardScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="titleSmall" style={{ fontFamily: "Inter_600SemiBold" }}>
-                {DASHBOARD_COPY.driveTitle}
+                {copy.driveTitle}
               </Text>
               <Text variant="bodySmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
-                {DASHBOARD_COPY.driveDescription}
+                {copy.driveDescription}
               </Text>
             </View>
             <View style={{ alignItems: "flex-end", marginLeft: 8 }}>
               <Text variant="labelSmall" style={{ color: APP_COLORS.textSecondary }}>
-                {DASHBOARD_COPY.driveStatus}
+                {copy.driveStatus}
               </Text>
               <Text variant="labelSmall" style={{ marginTop: 2, color: APP_COLORS.textPlaceholder }}>
                 Google Drive
@@ -230,7 +235,7 @@ export default function DashboardScreen() {
                   {loading ? "—" : counts[feature.type]}
                 </Text>
                 <Text variant="labelMedium" style={{ marginTop: 2, color: APP_COLORS.textOnFeature }}>
-                  {feature.label}
+                  {feature.type === "todo" ? copy.todos : feature.type === "note" ? copy.notes : copy.links}
                 </Text>
               </Card.Content>
             </Card>
@@ -239,11 +244,11 @@ export default function DashboardScreen() {
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 8 }}>
           <Text variant="titleMedium" style={{ fontFamily: "Inter_600SemiBold", color: theme.colors.onSurface }}>
-            {DASHBOARD_COPY.recentTitle}
+            {copy.recentTitle}
           </Text>
           {recentItems.length > RECENT_ITEM_LIMIT ? (
             <Button compact mode="text" onPress={() => setShowAllRecent((value) => !value)}>
-              {showAllRecent ? DASHBOARD_COPY.seeLess : DASHBOARD_COPY.seeAll}
+              {showAllRecent ? copy.seeLess : copy.seeAll}
             </Button>
           ) : null}
         </View>
@@ -258,7 +263,7 @@ export default function DashboardScreen() {
               {error}
             </Text>
             <Button onPress={() => void loadDashboard()}>
-              Try again
+              {copy.tryAgain}
             </Button>
           </View>
         ) : recentItems.length ? (
@@ -268,7 +273,7 @@ export default function DashboardScreen() {
             <Card.Content style={{ paddingVertical: 18, alignItems: "center" }}>
               <MaterialCommunityIcons name="history" size={28} color={APP_COLORS.textPlaceholder} />
               <Text variant="bodyMedium" style={{ marginTop: 8, color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
-                Your recent todos, notes and links will appear here.
+                {copy.empty}
               </Text>
             </Card.Content>
           </Card>

@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { formatAppDate } from "@/settings/app-settings";
+import { getTodosCopy } from "@/localization/screens/todos";
 import {
   deleteTodo,
   filterTodos,
@@ -47,9 +48,10 @@ const PRIORITY_COLORS: Record<TodoPriority, string> = {
   high: APP_COLORS.highPriority,
 };
 
-function formatTime(value: string): string {
+function formatTime(value: string, language: "en" | "ta" | "hi"): string {
   const [hours, minutes] = value.split(":").map(Number);
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+  const locales = { en: "en-US", ta: "ta-IN", hi: "hi-IN" };
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(locales[language], {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -62,6 +64,7 @@ function isOverdue(todo: Todo): boolean {
 export default function TodosScreen() {
   const theme = useTheme();
   const { settings } = useAppSettings();
+  const copy = getTodosCopy(settings.language);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [filter, setFilter] = useState<TodoFilter>("all");
   const [search, setSearch] = useState("");
@@ -83,11 +86,11 @@ export default function TodosScreen() {
       setTodos(await (await getDataLayer()).todos.list());
       setError("");
     } catch {
-      setError("Todos could not be loaded. Please try again.");
+      setError(copy.loadError);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [copy.loadError]);
 
   useEffect(() => {
     void Promise.resolve().then(loadTodos);
@@ -145,13 +148,13 @@ export default function TodosScreen() {
       const result = await saveTodo(repository, form, editingTodo);
       setFormVisible(false);
       setActivePicker(null);
-      setSnackbar(result === "updated" ? "Todo updated" : "Todo saved");
+      setSnackbar(result === "updated" ? copy.updated : copy.saved);
       await loadTodos();
     } catch (caughtError) {
       setSnackbar(
         caughtError instanceof DataValidationError
-          ? caughtError.message
-          : "The todo could not be saved. Please try again.",
+          ? caughtError.field === "title" ? copy.invalidTitle : copy.invalidData
+          : copy.saveError,
       );
     } finally {
       setSaving(false);
@@ -166,7 +169,7 @@ export default function TodosScreen() {
       }
       await loadTodos();
     } catch {
-      setSnackbar("Completion status could not be updated.");
+      setSnackbar(copy.completionError);
     }
   };
 
@@ -178,7 +181,7 @@ export default function TodosScreen() {
       }
       await loadTodos();
     } catch {
-      setSnackbar("Important status could not be updated.");
+      setSnackbar(copy.importantError);
     }
   };
 
@@ -188,10 +191,10 @@ export default function TodosScreen() {
       await deleteTodo((await getDataLayer()).todos, detailTodo);
       setDeleteConfirmationVisible(false);
       setDetailTodo(null);
-      setSnackbar("Todo deleted");
+      setSnackbar(copy.deleted);
       await loadTodos();
     } catch {
-      setSnackbar("The todo could not be deleted.");
+      setSnackbar(copy.deleteError);
     }
   };
 
@@ -229,7 +232,7 @@ export default function TodosScreen() {
                 style={{ marginRight: 5 }}
               />
               <Text variant="bodySmall" style={{ color: overdue ? APP_COLORS.overdue : theme.colors.onSurfaceVariant }}>
-                {getTodoDescription(item, getLocalDateString(new Date()), settings.dateFormat)}
+                {getTodoDescription(item, getLocalDateString(new Date()), settings.dateFormat, settings.language)}
               </Text>
             </View>
           </View>
@@ -237,7 +240,7 @@ export default function TodosScreen() {
             icon={item.isImportant ? "star" : "star-outline"}
             iconColor={item.isImportant ? APP_COLORS.warning : APP_COLORS.disabled}
             size={20}
-            accessibilityLabel={item.isImportant ? "Remove importance" : "Mark important"}
+            accessibilityLabel={item.isImportant ? copy.removeImportance : copy.markImportant}
             onPress={() => void handleToggleImportant(item)}
           />
         </Card.Content>
@@ -250,26 +253,26 @@ export default function TodosScreen() {
       <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
         <Text variant="headlineSmall" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
-          Todos
+          {copy.title}
         </Text>
         <TextInput
           mode="outlined"
-          placeholder="Search todos"
+          placeholder={copy.search}
           value={search}
           onChangeText={setSearch}
           left={<TextInput.Icon icon="magnify" />}
           style={{ marginBottom: 14, backgroundColor: theme.colors.surface }}
-          accessibilityLabel="Search todos"
+          accessibilityLabel={copy.search}
         />
         <SegmentedButtons
           value={filter}
           onValueChange={(value) => setFilter(value as TodoFilter)}
           density="small"
           buttons={[
-            { value: "all", label: "All", labelStyle: { fontSize: 10, letterSpacing: -0.2 } },
-            { value: "today", label: "Today", labelStyle: { fontSize: 10, letterSpacing: -0.2 } },
-            { value: "upcoming", label: "Upcoming", labelStyle: { fontSize: 10, letterSpacing: -0.2 } },
-            { value: "completed", label: "Completed", labelStyle: { fontSize: 10, letterSpacing: -0.3 } },
+            { value: "all", label: copy.all, labelStyle: { fontSize: 10, letterSpacing: -0.2 } },
+            { value: "today", label: copy.today, labelStyle: { fontSize: 10, letterSpacing: -0.2 } },
+            { value: "upcoming", label: copy.upcoming, labelStyle: { fontSize: 10, letterSpacing: -0.2 } },
+            { value: "completed", label: copy.completed, labelStyle: { fontSize: 10, letterSpacing: -0.3 } },
           ]}
           style={{ marginBottom: 14 }}
         />
@@ -281,7 +284,7 @@ export default function TodosScreen() {
         ) : error ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
             <Text style={{ color: theme.colors.error, textAlign: "center" }}>{error}</Text>
-            <Button onPress={() => { setLoading(true); void loadTodos(); }}>Retry</Button>
+            <Button onPress={() => { setLoading(true); void loadTodos(); }}>{copy.retry}</Button>
           </View>
         ) : visibleTodos.length ? (
           <FlatList
@@ -297,10 +300,10 @@ export default function TodosScreen() {
               <MaterialCommunityIcons name="checkbox-marked-outline" size={30} color={APP_COLORS.todos} />
             </View>
             <Text variant="titleMedium" style={{ fontFamily: "Inter_600SemiBold" }}>
-              {search ? "No matching todos" : filter === "completed" ? "No completed todos" : "No todos yet"}
+              {search ? copy.noMatch : filter === "completed" ? copy.noCompleted : copy.empty}
             </Text>
             <Text variant="bodyMedium" style={{ marginTop: 6, color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
-              {search ? "Try another search." : "Add a task to get started."}
+              {search ? copy.trySearch : copy.emptyDescription}
             </Text>
           </View>
         )}
@@ -308,20 +311,20 @@ export default function TodosScreen() {
 
       <FAB
         icon="plus"
-        label="Add todo"
+        label={copy.addTodo}
         color={APP_COLORS.white}
         style={{ position: "absolute", right: 20, bottom: 18, backgroundColor: APP_COLORS.primary }}
         onPress={openCreateForm}
-        accessibilityLabel="Add todo"
+        accessibilityLabel={copy.addTodo}
       />
 
       <Dialog visible={formVisible} onDismiss={dismissFormOrKeyboard} style={{ borderRadius: 8 }}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <Dialog.Title>{editingTodo ? "Edit Todo" : "Add Todo"}</Dialog.Title>
+          <Dialog.Title>{editingTodo ? copy.editTodo : copy.createTodo}</Dialog.Title>
           <Dialog.Content>
             <ScrollView style={{ maxHeight: 480 }} keyboardShouldPersistTaps="handled">
               <TextInput
-                label="Title"
+                label={copy.titleLabel}
                 mode="outlined"
                 value={form.title}
                 onChangeText={(title) => setForm((current) => ({ ...current, title }))}
@@ -332,7 +335,7 @@ export default function TodosScreen() {
                 style={{ marginBottom: 12, backgroundColor: theme.colors.surface }}
               />
               <TextInput
-                label="Description (optional)"
+                label={copy.descriptionLabel}
                 mode="outlined"
                 value={form.description}
                 onChangeText={(description) => setForm((current) => ({ ...current, description }))}
@@ -348,7 +351,7 @@ export default function TodosScreen() {
                   onPress={() => setActivePicker(activePicker === "date" ? null : "date")}
                   style={{ flex: 1, borderRadius: 6 }}
                 >
-                  {form.dueDate ? formatAppDate(form.dueDate, settings.dateFormat) : "Due date"}
+                  {form.dueDate ? formatAppDate(form.dueDate, settings.dateFormat, settings.language) : copy.dueDate}
                 </Button>
                 <Button
                   mode="outlined"
@@ -357,7 +360,7 @@ export default function TodosScreen() {
                   onPress={() => setActivePicker(activePicker === "time" ? null : "time")}
                   style={{ flex: 1, borderRadius: 6 }}
                 >
-                  {form.dueTime ? formatTime(form.dueTime) : "Time"}
+                  {form.dueTime ? formatTime(form.dueTime, settings.language) : copy.time}
                 </Button>
               </View>
               {form.dueDate || form.dueTime ? (
@@ -366,7 +369,7 @@ export default function TodosScreen() {
                   onPress={() => setForm((current) => ({ ...current, dueDate: null, dueTime: null }))}
                   style={{ alignSelf: "flex-start", marginTop: 2 }}
                 >
-                  Clear due date and time
+                  {copy.clearDateTime}
                 </Button>
               ) : null}
               {activePicker === "date" ? (
@@ -403,32 +406,32 @@ export default function TodosScreen() {
               ) : null}
 
               <Text variant="labelLarge" style={{ marginTop: 16, marginBottom: 8 }}>
-                Priority
+                {copy.priority}
               </Text>
               <SegmentedButtons
                 value={form.priority}
                 onValueChange={(value) => setForm((current) => ({ ...current, priority: value as TodoPriority }))}
                 buttons={[
-                  { value: "low", label: "Low" },
-                  { value: "medium", label: "Medium" },
-                  { value: "high", label: "High" },
+                  { value: "low", label: copy.low },
+                  { value: "medium", label: copy.medium },
+                  { value: "high", label: copy.high },
                 ]}
                 density="small"
               />
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
-                <Text variant="bodyMedium">Add to Today</Text>
+                <Text variant="bodyMedium">{copy.addToday}</Text>
                 <Switch value={form.isToday} onValueChange={(isToday) => setForm((current) => ({ ...current, isToday }))} />
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text variant="bodyMedium">Mark as Important</Text>
+                <Text variant="bodyMedium">{copy.important}</Text>
                 <Switch value={form.isImportant} onValueChange={(isImportant) => setForm((current) => ({ ...current, isImportant }))} />
               </View>
             </ScrollView>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setFormVisible(false)}>Cancel</Button>
+            <Button onPress={() => setFormVisible(false)}>{copy.cancel}</Button>
             <Button mode="contained" onPress={() => void handleSave()} loading={saving} disabled={saving}>
-              Save
+              {copy.save}
             </Button>
           </Dialog.Actions>
         </KeyboardAvoidingView>
@@ -441,9 +444,9 @@ export default function TodosScreen() {
             <Dialog.Content>
               <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
                 <Text variant="labelMedium" style={{ color: PRIORITY_COLORS[detailTodo.priority] }}>
-                  {detailTodo.priority.toUpperCase()} PRIORITY
+                  {copy[detailTodo.priority]} {copy.priority}
                 </Text>
-                {detailTodo.dueDate ? <Text variant="bodySmall">{formatAppDate(detailTodo.dueDate, settings.dateFormat)}{detailTodo.dueTime ? ` · ${formatTime(detailTodo.dueTime)}` : ""}</Text> : null}
+                {detailTodo.dueDate ? <Text variant="bodySmall">{formatAppDate(detailTodo.dueDate, settings.dateFormat, settings.language)}{detailTodo.dueTime ? ` · ${formatTime(detailTodo.dueTime, settings.language)}` : ""}</Text> : null}
               </View>
               {detailTodo.description ? <Text variant="bodyMedium">{detailTodo.description}</Text> : null}
               <Button
@@ -452,29 +455,29 @@ export default function TodosScreen() {
                 onPress={() => void handleToggleCompleted(detailTodo)}
                 style={{ marginTop: 18, borderRadius: 6 }}
               >
-                {detailTodo.isCompleted ? "Mark as not completed" : "Mark as completed"}
+                {detailTodo.isCompleted ? copy.markIncomplete : copy.markComplete}
               </Button>
             </Dialog.Content>
             <Dialog.Actions>
               <IconButton
                 icon={detailTodo.isImportant ? "star" : "star-outline"}
                 iconColor={APP_COLORS.warning}
-                accessibilityLabel={detailTodo.isImportant ? "Remove importance" : "Mark important"}
+                accessibilityLabel={detailTodo.isImportant ? copy.removeImportance : copy.markImportant}
                 onPress={() => void handleToggleImportant(detailTodo)}
               />
-              <IconButton icon="delete-outline" iconColor={APP_COLORS.highPriority} accessibilityLabel="Delete todo" onPress={() => setDeleteConfirmationVisible(true)} />
-              <Button onPress={() => openEditForm(detailTodo)}>Edit</Button>
+              <IconButton icon="delete-outline" iconColor={APP_COLORS.highPriority} accessibilityLabel={copy.delete} onPress={() => setDeleteConfirmationVisible(true)} />
+              <Button onPress={() => openEditForm(detailTodo)}>{copy.editTodo}</Button>
             </Dialog.Actions>
           </View>
         ) : null}
       </Dialog>
 
       <Dialog visible={deleteConfirmationVisible} onDismiss={() => setDeleteConfirmationVisible(false)} style={{ borderRadius: 8 }}>
-        <Dialog.Title>Delete todo?</Dialog.Title>
-        <Dialog.Content><Text variant="bodyMedium">This todo will be removed from your list.</Text></Dialog.Content>
+        <Dialog.Title>{copy.deleteConfirmTitle}</Dialog.Title>
+        <Dialog.Content><Text variant="bodyMedium">{copy.deleteConfirmation}</Text></Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={() => setDeleteConfirmationVisible(false)}>Cancel</Button>
-          <Button textColor={APP_COLORS.highPriority} onPress={() => void handleDelete()}>Delete</Button>
+          <Button onPress={() => setDeleteConfirmationVisible(false)}>{copy.cancel}</Button>
+          <Button textColor={APP_COLORS.highPriority} onPress={() => void handleDelete()}>{copy.confirmDelete}</Button>
         </Dialog.Actions>
       </Dialog>
 
@@ -498,7 +501,7 @@ export default function TodosScreen() {
               borderTopColor: theme.colors.outlineVariant,
             }}
           >
-            <Button icon="check" mode="text" onPress={Keyboard.dismiss}>Done</Button>
+            <Button icon="check" mode="text" onPress={Keyboard.dismiss}>{copy.done}</Button>
           </View>
         </Portal>
       ) : null}

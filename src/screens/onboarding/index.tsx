@@ -14,10 +14,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   APP_NAME,
   APP_COLORS,
-  ONBOARDING_ACTIONS,
   ONBOARDING_LAYOUT,
   ONBOARDING_SLIDES,
 } from "@/constants/app";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { getOnboardingCopy } from "@/localization/screens/onboarding";
 import {
   clampSlideIndex,
   getPrimaryActionLabel,
@@ -30,6 +31,8 @@ import {
 export default function OnboardingScreen() {
   const { width } = useWindowDimensions();
   const theme = useTheme();
+  const { settings } = useAppSettings();
+  const copy = getOnboardingCopy(settings.language);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [storageChecked, setStorageChecked] = useState(false);
@@ -100,12 +103,12 @@ export default function OnboardingScreen() {
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={handleScrollEnd}
           scrollEventThrottle={16}
-          accessibilityLabel="MyHub onboarding slides"
+          accessibilityLabel={copy.screenReaderLabel}
           className="flex-1"
         >
           {ONBOARDING_SLIDES.map((slide, index) => (
             <View
-              key={slide.title}
+              key={index}
               className="flex-1 items-center justify-center"
               style={{
                 width,
@@ -115,7 +118,7 @@ export default function OnboardingScreen() {
               <Image
                 source={slide.image}
                 contentFit="contain"
-                accessibilityLabel={slide.imageLabel}
+                accessibilityLabel={copy.slides[index]![2]}
                 style={{
                   width: Math.min(
                     slide.imageSize.width,
@@ -148,7 +151,7 @@ export default function OnboardingScreen() {
                   textAlign: "center",
                 }}
               >
-                {slide.title}
+                {copy.slides[index]![0]}
               </Text>
               <Text
                 variant="bodyMedium"
@@ -160,7 +163,7 @@ export default function OnboardingScreen() {
                   lineHeight: 22,
                 }}
               >
-                {slide.description}
+                {copy.slides[index]![1]}
               </Text>
             </View>
           ))}
@@ -180,11 +183,11 @@ export default function OnboardingScreen() {
             }}
             className="flex-row items-center justify-center"
           >
-            {ONBOARDING_SLIDES.map((slide, index) => (
+            {ONBOARDING_SLIDES.map((_slide, index) => (
               <Button
-                key={slide.title}
+                key={index}
                 mode="text"
-                accessibilityLabel={`Go to slide ${index + 1}`}
+                accessibilityLabel={copy.goToSlide.replace("{number}", String(index + 1))}
                 accessibilityState={{ selected: currentSlide === index }}
                 compact
                 onPress={() => goToSlide(index)}
@@ -227,7 +230,7 @@ export default function OnboardingScreen() {
                   borderRadius: ONBOARDING_LAYOUT.buttonBorderRadius,
                 }}
               >
-                {ONBOARDING_ACTIONS.back}
+                {copy.back}
               </Button>
             ) : null}
             <Button
@@ -241,6 +244,7 @@ export default function OnboardingScreen() {
                 currentSlide,
                 ONBOARDING_SLIDES.length,
                 isFinishing,
+                settings.language,
               )}
             </Button>
           </View>
@@ -252,7 +256,7 @@ export default function OnboardingScreen() {
             textColor={theme.colors.primary}
             style={{ alignSelf: "center", marginTop: 4 }}
           >
-            {ONBOARDING_ACTIONS.skip}
+            {copy.skip}
           </Button>
         </View>
       </View>

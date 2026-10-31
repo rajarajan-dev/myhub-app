@@ -1,5 +1,6 @@
 import type { CreateTodoInput, Todo, TodoPriority, UpdateTodoInput } from "@/data";
 import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
+import { getTodosCopy } from "@/localization/screens/todos";
 
 export type TodoFilter = "all" | "today" | "upcoming" | "completed";
 
@@ -123,24 +124,27 @@ export function getTodoDescription(
   todo: Todo,
   today = getLocalDateString(new Date()),
   dateFormat: DateFormatPreference = "system",
+  language: "en" | "ta" | "hi" = "en",
 ): string {
-  if (!todo.dueDate) return todo.isToday ? "Today" : "No due date";
+  const copy = getTodosCopy(language);
+  if (!todo.dueDate) return todo.isToday ? copy.today : copy.noDueDate;
   const tomorrowDate = parseLocalDate(today);
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const tomorrow = getLocalDateString(tomorrowDate);
   let dateLabel = todo.dueDate;
   if (todo.dueDate === today) {
-    dateLabel = "Today";
+    dateLabel = copy.today;
   } else if (todo.dueDate === tomorrow) {
-    dateLabel = "Tomorrow";
+    dateLabel = copy.tomorrow;
   } else {
-    dateLabel = formatAppDate(todo.dueDate, dateFormat);
+    dateLabel = formatAppDate(todo.dueDate, dateFormat, language);
   }
 
   let timeLabel = todo.dueTime;
   if (todo.dueTime) {
     const [hours, minutes] = todo.dueTime.split(":").map(Number);
-    timeLabel = new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+    const locales = { en: "en-US", ta: "ta-IN", hi: "hi-IN" };
+    timeLabel = new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(locales[language], {
       hour: "numeric",
       minute: "2-digit",
     });

@@ -1,5 +1,6 @@
-import { ONBOARDING_ACTIONS, STORAGE_KEYS } from "../../constants/app";
+import { STORAGE_KEYS } from "../../constants/app";
 import { DEFAULT_VIEW_ROUTES, parseAppSettings } from "@/settings/app-settings";
+import { getOnboardingCopy } from "@/localization/screens/onboarding";
 
 export interface OnboardingStorage {
   getItem(key: string): Promise<string | null>;
@@ -58,9 +59,11 @@ export function getPrimaryActionLabel(
   slideIndex: number,
   slideCount: number,
   isFinishing: boolean,
+  language: "en" | "ta" | "hi" = "en",
 ): string {
-  if (isFinishing) return ONBOARDING_ACTIONS.pleaseWait;
+  const copy = getOnboardingCopy(language);
+  if (isFinishing) return copy.pleaseWait;
   return slideIndex >= slideCount - 1
-    ? ONBOARDING_ACTIONS.getStarted
-    : ONBOARDING_ACTIONS.next;
+    ? copy.getStarted
+    : copy.next;
 }

@@ -5,7 +5,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
@@ -38,6 +38,7 @@ export default function LinksScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dialogVisible, setDialogVisible] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [editingLink, setEditingLink] = useState<LinkRecord | null>(null);
   const [form, setForm] = useState<LinkForm>(() => getLinkForm());
   const [error, setError] = useState("");
@@ -63,6 +64,15 @@ export default function LinksScreen() {
     void Promise.resolve().then(loadLinks);
   }, [loadLinks]);
 
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
   const visibleLinks = useMemo(() => {
     return filterLinks(links, search);
   }, [links, search]);
@@ -77,6 +87,14 @@ export default function LinksScreen() {
     setEditingLink(link);
     setForm(getLinkForm(link));
     setDialogVisible(true);
+  };
+
+  const dismissFormOrKeyboard = () => {
+    if (keyboardVisible) {
+      Keyboard.dismiss();
+      return;
+    }
+    setDialogVisible(false);
   };
 
   const saveLink = async () => {
@@ -354,7 +372,7 @@ export default function LinksScreen() {
 
       <Dialog
         visible={dialogVisible}
-        onDismiss={() => setDialogVisible(false)}
+        onDismiss={dismissFormOrKeyboard}
         style={{ borderRadius: 8 }}
       >
         <KeyboardAvoidingView
@@ -369,6 +387,9 @@ export default function LinksScreen() {
               onChangeText={(title) =>
                 setForm((current) => ({ ...current, title }))
               }
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              onSubmitEditing={Keyboard.dismiss}
               autoCapitalize="sentences"
               style={{
                 marginBottom: 12,
@@ -385,6 +406,9 @@ export default function LinksScreen() {
               keyboardType="url"
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              onSubmitEditing={Keyboard.dismiss}
               style={{
                 marginBottom: 12,
                 backgroundColor: theme.colors.surface,
@@ -399,6 +423,9 @@ export default function LinksScreen() {
               }
               multiline
               numberOfLines={3}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              onSubmitEditing={Keyboard.dismiss}
               style={{ backgroundColor: theme.colors.surface }}
             />
           </Dialog.Content>

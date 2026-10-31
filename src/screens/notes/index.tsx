@@ -1,0 +1,393 @@
+import { APP_COLORS } from "@/constants/app";
+import { getDataLayer, type Note } from "@/data";
+import { DataValidationError } from "@/data/validation";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Dialog,
+  FAB,
+  IconButton,
+  Portal,
+  SegmentedButtons,
+  Snackbar,
+  Switch,
+  Text,
+  TextInput,
+  useTheme,
+} from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  deleteNote,
+  filterNotes,
+  getNoteForm,
+  getNotePreview,
+  saveNote,
+  toggleNotePinned,
+  type NoteFilter,
+  type NoteForm,
+} from "./notes.logic";
+
+function formatUpdatedAt(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+export default function NotesScreen() {
+  const theme = useTheme();
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [filter, setFilter] = useState<NoteFilter>("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [formVisible, setFormVisible] = useState(false);
+  const [detailNote, setDetailNote] = useState<Note | null>(null);
+  const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [deleteConfirmationVisible, setDeleteConfirmationVisible] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [form, setForm] = useState<NoteForm>(() => getNoteForm());
+  const [error, setError] = useState("");
+  const [snackbar, setSnackbar] = useState("");
+
+  const loadNotes = useCallback(async () => {
+    try {
+      const repository = (await getDataLayer()).notes;
+      const result = await repository.list({
+        isPinned: filter === "pinned" ? true : undefined,
+      });
+      setNotes(result);
+      setError("");
+    } catch {
+      setError("Notes could not be loaded. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadNotes);
+  }, [loadNotes]);
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener("keyboardDidShow", (event) => {
+      setKeyboardVisible(true);
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardVisible(false);
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const visibleNotes = useMemo(
+    () => filterNotes(notes, filter, search),
+    [notes, filter, search],
+  );
+
+  const selectFilter = (value: string) => {
+    setLoading(true);
+    setFilter(value as NoteFilter);
+  };
+
+  const openCreateForm = () => {
+    setDetailNote(null);
+    setEditingNote(null);
+    setForm(getNoteForm());
+    setFormVisible(true);
+  };
+
+  const openEditForm = (note: Note) => {
+    setDetailNote(null);
+    setEditingNote(note);
+    setForm(getNoteForm(note));
+    setFormVisible(true);
+  };
+
+  const dismissFormOrKeyboard = () => {
+    if (keyboardVisible) {
+      Keyboard.dismiss();
+      return;
+    }
+    setFormVisible(false);
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const repository = (await getDataLayer()).notes;
+      const result = await saveNote(repository, form, editingNote);
+      setFormVisible(false);
+      setSnackbar(result === "updated" ? "Note updated" : "Note saved");
+      await loadNotes();
+    } catch (caughtError) {
+      setSnackbar(
+        caughtError instanceof DataValidationError
+          ? caughtError.message
+          : "The note could not be saved. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePinned = async (note: Note) => {
+    try {
+      await toggleNotePinned((await getDataLayer()).notes, note);
+      if (detailNote?.id === note.id) {
+        setDetailNote({ ...note, isPinned: !note.isPinned });
+      }
+      await loadNotes();
+    } catch {
+      setSnackbar("Pin status could not be updated.");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!detailNote) return;
+    try {
+      await deleteNote((await getDataLayer()).notes, detailNote);
+      setDeleteConfirmationVisible(false);
+      setDetailNote(null);
+      setSnackbar("Note deleted");
+      await loadNotes();
+    } catch {
+      setSnackbar("The note could not be deleted.");
+    }
+  };
+
+  const renderNote = ({ item }: { item: Note }) => {
+    const preview = getNotePreview(item.content);
+    return (
+      <Card
+        mode="contained"
+        onPress={() => setDetailNote(item)}
+        style={{
+          marginBottom: 10,
+          backgroundColor: theme.colors.surface,
+          borderRadius: 6,
+        }}
+      >
+        <Card.Content style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12 }}>
+          <View
+            style={{
+              width: 42,
+              height: 42,
+              marginRight: 12,
+              borderRadius: 10,
+              backgroundColor: APP_COLORS.notesLight,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <MaterialCommunityIcons name="note-text-outline" size={22} color={APP_COLORS.notes} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="titleSmall" numberOfLines={1} style={{ fontFamily: "Inter_600SemiBold" }}>
+              {item.title}
+            </Text>
+            <Text variant="bodySmall" numberOfLines={1} style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
+              {preview || "No content"}
+            </Text>
+            <Text variant="labelSmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
+              {formatUpdatedAt(item.updatedAt)}
+            </Text>
+          </View>
+          <IconButton
+            icon={item.isPinned ? "star" : "star-outline"}
+            iconColor={item.isPinned ? APP_COLORS.notes : APP_COLORS.textPlaceholder}
+            size={20}
+            accessibilityLabel={item.isPinned ? "Unpin note" : "Pin note"}
+            onPress={() => void handleTogglePinned(item)}
+          />
+        </Card.Content>
+      </Card>
+    );
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
+      <StatusBar style="dark" />
+      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
+        <Text variant="headlineSmall" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
+          Notes
+        </Text>
+        <TextInput
+          mode="outlined"
+          placeholder="Search notes"
+          value={search}
+          onChangeText={setSearch}
+          left={<TextInput.Icon icon="magnify" />}
+          style={{ marginBottom: 14, backgroundColor: theme.colors.surface }}
+          accessibilityLabel="Search notes"
+        />
+        <SegmentedButtons
+          value={filter}
+          onValueChange={selectFilter}
+          buttons={[
+            { value: "all", label: "All" },
+            { value: "pinned", label: "Pinned" },
+            { value: "recent", label: "Recent" },
+          ]}
+          style={{ marginBottom: 16 }}
+        />
+
+        {loading ? (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <ActivityIndicator animating color={APP_COLORS.notes} />
+          </View>
+        ) : error ? (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 }}>
+            <Text style={{ color: theme.colors.error, textAlign: "center" }}>{error}</Text>
+            <Button onPress={() => { setLoading(true); void loadNotes(); }}>Retry</Button>
+          </View>
+        ) : visibleNotes.length ? (
+          <FlatList
+            data={visibleNotes}
+            keyExtractor={(item) => item.id}
+            renderItem={renderNote}
+            contentContainerStyle={{ paddingBottom: 92 }}
+            keyboardShouldPersistTaps="handled"
+          />
+        ) : (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: APP_COLORS.notesLight, alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
+              <MaterialCommunityIcons name="note-text-outline" size={30} color={APP_COLORS.notes} />
+            </View>
+            <Text variant="titleMedium" style={{ fontFamily: "Inter_600SemiBold" }}>
+              {search ? "No matching notes" : filter === "pinned" ? "No pinned notes" : "No notes yet"}
+            </Text>
+            <Text variant="bodyMedium" style={{ marginTop: 6, color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
+              {search ? "Try another search." : "Capture ideas and keep useful information here."}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <FAB
+        icon="plus"
+        label="Add note"
+        color={APP_COLORS.white}
+        style={{ position: "absolute", right: 20, bottom: 18, backgroundColor: APP_COLORS.primary }}
+        onPress={openCreateForm}
+        accessibilityLabel="Add note"
+      />
+
+      <Dialog visible={formVisible} onDismiss={dismissFormOrKeyboard} style={{ borderRadius: 8 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <Dialog.Title>{editingNote ? "Edit Note" : "Add Note"}</Dialog.Title>
+          <Dialog.Content>
+            <TextInput
+              label="Title"
+              mode="outlined"
+              value={form.title}
+              onChangeText={(title) => setForm((current) => ({ ...current, title }))}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              onSubmitEditing={Keyboard.dismiss}
+              autoCapitalize="sentences"
+              style={{ marginBottom: 12, backgroundColor: theme.colors.surface }}
+            />
+            <TextInput
+              label="Note"
+              mode="outlined"
+              value={form.content}
+              onChangeText={(content) => setForm((current) => ({ ...current, content }))}
+              multiline
+              numberOfLines={8}
+              textAlignVertical="top"
+              submitBehavior="newline"
+              style={{ minHeight: 180, backgroundColor: theme.colors.surface }}
+            />
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+              <Text variant="bodyMedium">Pin note</Text>
+              <Switch
+                value={form.isPinned}
+                onValueChange={(isPinned) => setForm((current) => ({ ...current, isPinned }))}
+                color={APP_COLORS.notes}
+                accessibilityLabel="Pin note"
+              />
+            </View>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setFormVisible(false)}>Cancel</Button>
+            <Button mode="contained" onPress={() => void handleSave()} loading={saving} disabled={saving}>
+              Save
+            </Button>
+          </Dialog.Actions>
+        </KeyboardAvoidingView>
+      </Dialog>
+
+      <Dialog visible={Boolean(detailNote)} onDismiss={() => setDetailNote(null)} style={{ borderRadius: 8 }}>
+        {detailNote ? (
+          <View>
+            <Dialog.Title>{detailNote.title}</Dialog.Title>
+            <Dialog.Content>
+              <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
+                Updated {formatUpdatedAt(detailNote.updatedAt)}
+              </Text>
+              <ScrollView style={{ maxHeight: 360 }}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>{detailNote.content || "No content"}</Text>
+              </ScrollView>
+            </Dialog.Content>
+            <Dialog.Actions>
+              <IconButton
+                icon={detailNote.isPinned ? "star" : "star-outline"}
+                iconColor={APP_COLORS.notes}
+                accessibilityLabel={detailNote.isPinned ? "Unpin note" : "Pin note"}
+                onPress={() => void handleTogglePinned(detailNote)}
+              />
+              <IconButton icon="delete-outline" iconColor={APP_COLORS.highPriority} accessibilityLabel="Delete note" onPress={() => setDeleteConfirmationVisible(true)} />
+              <Button onPress={() => openEditForm(detailNote)}>Edit</Button>
+            </Dialog.Actions>
+          </View>
+        ) : null}
+      </Dialog>
+
+      <Dialog visible={deleteConfirmationVisible} onDismiss={() => setDeleteConfirmationVisible(false)} style={{ borderRadius: 8 }}>
+        <Dialog.Title>Delete note?</Dialog.Title>
+        <Dialog.Content><Text variant="bodyMedium">This note will be removed from your Notes list.</Text></Dialog.Content>
+        <Dialog.Actions>
+          <Button onPress={() => setDeleteConfirmationVisible(false)}>Cancel</Button>
+          <Button textColor={APP_COLORS.highPriority} onPress={() => void handleDelete()}>Delete</Button>
+        </Dialog.Actions>
+      </Dialog>
+
+      <Snackbar visible={Boolean(snackbar)} onDismiss={() => setSnackbar("")} duration={2500}>
+        {snackbar}
+      </Snackbar>
+      {formVisible && keyboardVisible ? (
+        <Portal>
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: keyboardHeight,
+              alignItems: "flex-end",
+              paddingHorizontal: 16,
+              paddingVertical: 4,
+              backgroundColor: theme.colors.surface,
+              borderTopWidth: 1,
+              borderTopColor: theme.colors.outlineVariant,
+            }}
+          >
+            <Button icon="check" mode="text" onPress={Keyboard.dismiss}>
+              Done
+            </Button>
+          </View>
+        </Portal>
+      ) : null}
+    </SafeAreaView>
+  );
+}

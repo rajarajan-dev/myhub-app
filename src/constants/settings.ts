@@ -12,6 +12,11 @@ export type SettingsSection = {
   icon: string;
 };
 
+export const DEVELOPER_CONTACT = {
+  name: "Rajarajan",
+  email: "rajarajan.abathsagayam@gmail.com",
+} as const;
+
 export const SETTINGS_COPY = {
   title: "Settings",
   subtitle: "Manage your MyHub preferences and data.",

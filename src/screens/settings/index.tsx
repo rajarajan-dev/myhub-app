@@ -96,6 +96,10 @@ export default function SettingsScreen() {
                     router.push("/settings/about");
                     return;
                   }
+                  if (section.id === "help-feedback") {
+                    router.push("/settings/help-feedback");
+                    return;
+                  }
 
                   setSelectedSection(section);
                 }}

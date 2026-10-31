@@ -6,11 +6,10 @@ import { ScrollView, View } from "react-native";
 import { Card, Divider, IconButton, List, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS, APP_NAME } from "@/constants/app";
+import { DEVELOPER_CONTACT } from "@/constants/settings";
 
 const APP_DESCRIPTION = "Organize your todos, notes and useful links in one place.";
 const APP_VERSION = Constants.expoConfig?.version ?? "Unavailable";
-const DEVELOPER_NAME = "Rajarajan";
-const DEVELOPER_EMAIL = "rajarajan.abathsagayam@gmail.com";
 
 export default function AboutScreen() {
   const theme = useTheme();
@@ -79,14 +78,14 @@ export default function AboutScreen() {
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
             title="Developer"
-            description={DEVELOPER_NAME}
+            description={DEVELOPER_CONTACT.name}
             left={({ color }) => <List.Icon icon="account-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <List.Item
             title="Email"
-            description={DEVELOPER_EMAIL}
+            description={DEVELOPER_CONTACT.email}
             left={({ color }) => <List.Icon icon="email-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
           />

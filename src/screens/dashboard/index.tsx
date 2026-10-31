@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Button,
   Card,
+  IconButton,
   Text,
   useTheme,
 } from "react-native-paper";
@@ -159,12 +160,20 @@ export default function DashboardScreen() {
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text
-          variant="headlineSmall"
-          style={{ color: theme.colors.onSurface, fontFamily: "Inter_700Bold" }}
-        >
-          {getWelcomeMessage()}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text
+            variant="headlineSmall"
+            style={{ flex: 1, color: theme.colors.onSurface, fontFamily: "Inter_700Bold" }}
+          >
+            {getWelcomeMessage()}
+          </Text>
+          <IconButton
+            icon="cog-outline"
+            size={22}
+            accessibilityLabel="Settings"
+            onPress={() => router.push("/settings")}
+          />
+        </View>
         <Text variant="bodySmall" style={{ marginTop: 4, color: theme.colors.onSurfaceVariant }}>
           {DASHBOARD_COPY.title}
         </Text>

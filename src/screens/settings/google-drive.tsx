@@ -161,7 +161,7 @@ export default function GoogleDriveScreen() {
     }
     setLocalRevision(revision);
     setPreview(null);
-    notify(copy.backupSuccess);
+    notify(copy.restoreSuccess);
     setWorking(false);
   };
 

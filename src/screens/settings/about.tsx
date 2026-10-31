@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { Card, Divider, IconButton, List, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS, APP_NAME } from "@/constants/app";
@@ -11,6 +11,7 @@ import { getAboutCopy } from "@/localization/screens/about";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 
 const APP_VERSION = Constants.expoConfig?.version;
+const PRIVACY_POLICY_URL = "https://raw.githubusercontent.com/rajarajan-dev/myhub-app/main/PRIVACY.md";
 
 export default function AboutScreen() {
   const theme = useTheme();
@@ -91,6 +92,15 @@ export default function AboutScreen() {
             description={DEVELOPER_CONTACT.email}
             left={({ color }) => <List.Icon icon="email-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
+          />
+          <Divider style={{ marginLeft: 56 }} />
+          <List.Item
+            title={copy.privacy}
+            left={({ color }) => <List.Icon icon="shield-account-outline" color={color} />}
+            right={({ color }) => <List.Icon icon="open-in-new" color={color} />}
+            titleStyle={{ fontFamily: "Inter_500Medium" }}
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
+            accessibilityRole="link"
           />
         </Card>
       </ScrollView>

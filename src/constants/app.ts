@@ -26,6 +26,7 @@ export const APP_COLORS = {
 
 export const STORAGE_KEYS = {
   onboardingComplete: "myhub:onboarding-complete",
+  languageSelected: "myhub:language-selected",
   appSettings: "myhub:app-settings",
 } as const;
 

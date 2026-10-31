@@ -30,8 +30,15 @@ describe("backup restore database transaction", () => {
     await replaceDataFromBackup(validBackup);
     expect(mockDatabase.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
     expect(mockTransaction.execAsync).toHaveBeenCalledWith("DELETE FROM todos; DELETE FROM notes; DELETE FROM links;");
-    expect(mockTransaction.runAsync).toHaveBeenCalledTimes(2);
+    expect(mockTransaction.runAsync).toHaveBeenCalledTimes(3);
     expect(mockTransaction.runAsync.mock.calls[1]).toContain("2026-10-31T10:00:00.000Z");
+    expect(mockTransaction.runAsync.mock.calls[2]?.[0]).toContain("UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1");
+  });
+
+  it("advances the local data revision when restoring an empty backup", async () => {
+    await replaceDataFromBackup({ ...validBackup, data: { todos: [], notes: [], links: [] } });
+    expect(mockTransaction.runAsync).toHaveBeenCalledTimes(1);
+    expect(mockTransaction.runAsync.mock.calls[0]?.[0]).toContain("UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1");
   });
 
   it("rejects invalid data before opening a database transaction", async () => {

@@ -20,6 +20,12 @@ describe("Google Drive backup transport", () => {
     expect(result[0]?.counts).toEqual({ todos: 2, notes: 1, links: 0 });
     expect(fetcher.mock.calls[0]?.[0]).toContain("spaces=appDataFolder");
     expect(fetcher.mock.calls[1]?.[0]).toContain("pageToken=next-page");
+    expect(new URL(fetcher.mock.calls[0]?.[0] as string).searchParams.get("q")).toContain("appProperties has { key='uploadComplete' and value='true' }");
+  });
+
+  it("rejects Drive API permission failures with a reconnect-oriented error", async () => {
+    await expect(listDriveBackups("token", (async () => new Response("", { status: 403 })) as typeof fetch))
+      .rejects.toThrow("did not grant MyHub permission");
   });
 
   it("only reports an uploaded backup after the server copy matches and is finalized", async () => {
@@ -53,6 +59,15 @@ describe("Google Drive backup transport", () => {
     const fetcher = jest.fn().mockResolvedValueOnce(new Response("backup-json", { status: 200 }));
     await expect(downloadDriveBackup("token", "backup-1", fetcher as typeof fetch)).resolves.toBe("backup-json");
     await expect(downloadDriveBackup("token", "backup-1", (async () => new Response("", { status: 401 })) as typeof fetch)).rejects.toThrow("Reconnect your account");
+  });
+
+  it("rejects oversized Drive downloads before parsing their contents", async () => {
+    const fetcher = async () => new Response("oversized", {
+      status: 200,
+      headers: { "Content-Length": "999999999" },
+    });
+    await expect(downloadDriveBackup("token", "backup-1", fetcher as typeof fetch))
+      .rejects.toThrow("too large to download safely");
   });
 
   it("compresses Drive payloads and reads earlier uncompressed backups", () => {

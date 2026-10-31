@@ -103,7 +103,9 @@ export default function GoogleDriveScreen() {
       await data.metadata.set(DATA_METADATA_KEYS.googleDriveLastBackup, JSON.stringify(last));
       setLastBackup(last);
       setLocalRevision(latestRevision);
-      await refreshBackups(accessToken);
+      // The upload is already verified and saved. A list refresh failure must
+      // not make a successful backup look like it failed and invite duplicates.
+      try { await refreshBackups(accessToken); } catch { /* The user can refresh the list separately. */ }
       notify(latestRevision === snapshot.dataRevision ? copy.backupSuccess : copy.changedDuringBackup);
     } catch (error) {
       notify(getReadableError(error, copy.error));
@@ -127,17 +129,40 @@ export default function GoogleDriveScreen() {
 
   const restore = async () => {
     if (!preview) return;
+    const restoredFile = preview.file;
     setWorking(true);
     try {
       await replaceWithBackup(preview.backup);
-      setLocalRevision(await readDataRevision());
-      setPreview(null);
-      notify(copy.backupSuccess);
     } catch (error) {
       notify(getReadableError(error, copy.error));
-    } finally {
       setWorking(false);
+      return;
     }
+
+    // The database replacement has committed. Status bookkeeping is best
+    // effort so a metadata read/write failure cannot misreport a successful
+    // restore as a failed operation.
+    const revision = await readDataRevision().catch(() => null);
+    const data = await getDataLayer().catch(() => null);
+    if (revision !== null && data) {
+      const last = {
+        fileId: restoredFile.id,
+        date: restoredFile.modifiedTime || preview.backup.exportedAt,
+        dataRevision: revision,
+      };
+      try {
+        await data.metadata.set(DATA_METADATA_KEYS.googleDriveLastBackup, JSON.stringify(last));
+        setLastBackup(last);
+      } catch {
+        setLastBackup(null);
+      }
+    } else {
+      setLastBackup(null);
+    }
+    setLocalRevision(revision);
+    setPreview(null);
+    notify(copy.backupSuccess);
+    setWorking(false);
   };
 
   const disconnect = async () => {

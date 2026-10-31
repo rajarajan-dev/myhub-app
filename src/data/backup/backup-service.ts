@@ -76,6 +76,12 @@ export async function replaceDataFromBackup(backup: MyHubBackup): Promise<void> 
         link.id, link.title, link.url, link.description, link.isFavorite ? 1 : 0, link.createdAt, link.updatedAt, link.deletedAt,
       );
     }
+
+    // Table triggers increment this for each row, but an empty restore also
+    // changes the local dataset and must produce a distinct revision.
+    await transaction.runAsync(
+      "UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision'",
+    );
   });
 }
 

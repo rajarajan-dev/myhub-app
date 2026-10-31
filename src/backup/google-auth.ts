@@ -8,17 +8,40 @@ const IOS_URL_SCHEME = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 const GOOGLE_DRIVE_ENABLED = process.env.EXPO_PUBLIC_GOOGLE_DRIVE_ENABLED === "true";
 
-export function getGoogleAuthSetupMessage(): string | null {
-  if (Platform.OS !== "ios" && Platform.OS !== "android") {
+export type GoogleAuthPlatform = "ios" | "android" | string;
+export type GoogleAuthConfiguration = {
+  enabled: boolean;
+  iosClientId?: string;
+  iosUrlScheme?: string;
+  webClientId?: string;
+};
+
+export function getGoogleAuthSetupMessageFor(
+  platform: GoogleAuthPlatform,
+  configuration: GoogleAuthConfiguration,
+): string | null {
+  if (platform !== "ios" && platform !== "android") {
     return "Google Drive backup is available in the iOS and Android apps.";
   }
-  if (!GOOGLE_DRIVE_ENABLED) {
+  if (!configuration.enabled) {
     return "Google Drive is disabled until OAuth clients, app identifiers, and signing fingerprints are configured in Google Cloud.";
   }
-  if (Platform.OS === "ios" && (!IOS_CLIENT_ID || !IOS_URL_SCHEME)) {
+  if (!configuration.webClientId) {
+    return "Add the Google web OAuth client ID to the app configuration, then create a development build.";
+  }
+  if (platform === "ios" && (!configuration.iosClientId || !configuration.iosUrlScheme)) {
     return "Add the Google iOS OAuth client ID and URL scheme to the native app configuration, then create a development build.";
   }
   return null;
+}
+
+export function getGoogleAuthSetupMessage(): string | null {
+  return getGoogleAuthSetupMessageFor(Platform.OS, {
+    enabled: GOOGLE_DRIVE_ENABLED,
+    iosClientId: IOS_CLIENT_ID,
+    iosUrlScheme: IOS_URL_SCHEME,
+    webClientId: WEB_CLIENT_ID,
+  });
 }
 
 async function getNativeGoogleSignIn() {
@@ -51,8 +74,13 @@ export async function getGoogleAccessToken(): Promise<string> {
   GoogleSignin.configure({ iosClientId: IOS_CLIENT_ID, webClientId: WEB_CLIENT_ID, scopes: [GOOGLE_DRIVE_APPDATA_SCOPE] });
   const currentUser = GoogleSignin.getCurrentUser();
   if (!currentUser) throw new Error("Reconnect your Google account to continue.");
-  await GoogleSignin.addScopes({ scopes: [GOOGLE_DRIVE_APPDATA_SCOPE] });
-  return (await GoogleSignin.getTokens()).accessToken;
+  const scopeGrant = await GoogleSignin.addScopes({ scopes: [GOOGLE_DRIVE_APPDATA_SCOPE] });
+  if (!scopeGrant || scopeGrant.type !== "success") {
+    throw new Error("Google Drive permission is required to create or restore backups.");
+  }
+  const { accessToken } = await GoogleSignin.getTokens();
+  if (!accessToken) throw new Error("Google did not return an access token. Reconnect your account and try again.");
+  return accessToken;
 }
 
 export async function disconnectGoogleAccount(): Promise<void> {

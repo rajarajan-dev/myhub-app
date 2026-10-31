@@ -128,7 +128,11 @@ export default function LinksScreen() {
   const renderLink = ({ item }: { item: LinkRecord }) => (
     <Card
       mode="contained"
-      style={{ marginBottom: 10, backgroundColor: theme.colors.surface }}
+      style={{
+        marginBottom: 10,
+        backgroundColor: theme.colors.surface,
+        borderRadius: 6,
+      }}
     >
       <Card.Content
         style={{
@@ -348,7 +352,11 @@ export default function LinksScreen() {
         accessibilityLabel="Add link"
       />
 
-      <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
+      <Dialog
+        visible={dialogVisible}
+        onDismiss={() => setDialogVisible(false)}
+        style={{ borderRadius: 8 }}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >

@@ -4,6 +4,7 @@ import {
   filterTodos,
   getLocalDateString,
   getLocalTimeString,
+  getTodoDescription,
   getTodoForm,
   parseLocalDate,
   parseLocalTime,
@@ -124,5 +125,10 @@ describe("Todos screen logic", () => {
     expect([parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate()]).toEqual([2026, 10, 5]);
     const parsedTime = parseLocalTime("09:30", date);
     expect([parsedTime.getHours(), parsedTime.getMinutes()]).toEqual([9, 30]);
+  });
+
+  it("shows due date and time together in the Todos list summary", () => {
+    expect(getTodoDescription(makeTodo(), "2026-10-31", "system", "en")).toBe("Today · 6:00 PM");
+    expect(getTodoDescription(makeTodo({ dueDate: "2026-11-01" }), "2026-10-31", "system", "en")).toBe("Tomorrow · 6:00 PM");
   });
 });

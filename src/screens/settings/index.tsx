@@ -89,7 +89,17 @@ export default function SettingsScreen() {
         <Card mode="contained" style={{ borderRadius: 8, backgroundColor: theme.colors.surface }}>
           {SETTINGS_SECTIONS.map((section, index) => (
             <View key={section.id}>
-              <SettingsRow section={section} onPress={() => setSelectedSection(section)} />
+              <SettingsRow
+                section={section}
+                onPress={() => {
+                  if (section.id === "about") {
+                    router.push("/settings/about");
+                    return;
+                  }
+
+                  setSelectedSection(section);
+                }}
+              />
               {index < SETTINGS_SECTIONS.length - 1 ? (
                 <Divider style={{ marginLeft: 54 }} />
               ) : null}

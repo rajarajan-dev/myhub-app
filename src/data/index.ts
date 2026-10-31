@@ -7,6 +7,8 @@ import { TodoRepository } from "./repositories/todos";
 export * from "./models";
 export { CURRENT_SCHEMA_VERSION, migrateDatabase } from "./migrations";
 export { DataValidationError } from "./validation";
+export * from "./backup/backup-format";
+export { createBackupSnapshot, readDataRevision, replaceDataFromBackup } from "./backup/backup-service";
 
 export interface MyHubDataLayer {
   todos: TodoRepository;

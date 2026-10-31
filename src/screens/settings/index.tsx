@@ -1,12 +1,9 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import {
   Card,
-  Button,
-  Dialog,
   Divider,
   IconButton,
   List,
@@ -84,7 +81,6 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { settings } = useAppSettings();
-  const [selectedSection, setSelectedSection] = useState<SettingsSection | null>(null);
   const copy = getSettingsCopy(settings.language);
 
   return (
@@ -119,8 +115,11 @@ export default function SettingsScreen() {
                     router.push("/settings/help-feedback");
                     return;
                   }
-
-                  setSelectedSection(section);
+                  if (section.id === "google-drive") {
+                    router.push("/settings/google-drive");
+                    return;
+                  }
+                  router.push("/settings/manage-data");
                 }}
               />
               {index < SETTINGS_SECTIONS.length - 1 ? (
@@ -131,21 +130,6 @@ export default function SettingsScreen() {
         </Card>
       </ScrollView>
 
-      <Dialog
-        visible={selectedSection !== null}
-        onDismiss={() => setSelectedSection(null)}
-        style={{ borderRadius: 8 }}
-      >
-        <Dialog.Title>{selectedSection ? getLocalizedSection(selectedSection, settings.language).title : copy.nextTitle}</Dialog.Title>
-        <Dialog.Content>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {copy.nextDescription}
-          </Text>
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={() => setSelectedSection(null)}>{copy.dismiss}</Button>
-        </Dialog.Actions>
-      </Dialog>
     </SafeAreaView>
   );
 }

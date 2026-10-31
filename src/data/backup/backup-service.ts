@@ -1,0 +1,89 @@
+import Constants from "expo-constants";
+import { getDatabase } from "../database";
+import { CURRENT_SCHEMA_VERSION } from "../migrations";
+import type { LinkRecord, Note, Todo, TodoPriority } from "../models";
+import { parseBackup, type MyHubBackup } from "./backup-format";
+
+type TodoRow = Omit<Todo, "dueDate" | "dueTime" | "isCompleted" | "isToday" | "isImportant" | "createdAt" | "updatedAt" | "deletedAt"> & {
+  due_date: string | null; due_time: string | null; is_completed: number; is_today: number; is_important: number; created_at: string; updated_at: string; deleted_at: string | null;
+};
+type NoteRow = Omit<Note, "isPinned" | "createdAt" | "updatedAt" | "deletedAt"> & { is_pinned: number; created_at: string; updated_at: string; deleted_at: string | null };
+type LinkRow = Omit<LinkRecord, "isFavorite" | "createdAt" | "updatedAt" | "deletedAt"> & { is_favorite: number; created_at: string; updated_at: string; deleted_at: string | null };
+
+export async function createBackupSnapshot(now = new Date()): Promise<MyHubBackup> {
+  const database = await getDatabase();
+  let snapshot: MyHubBackup["data"] | null = null;
+  let dataRevision = 0;
+
+  await database.withExclusiveTransactionAsync(async (transaction) => {
+    const [todoRows, noteRows, linkRows] = await Promise.all([
+      transaction.getAllAsync<TodoRow>("SELECT * FROM todos ORDER BY id"),
+      transaction.getAllAsync<NoteRow>("SELECT * FROM notes ORDER BY id"),
+      transaction.getAllAsync<LinkRow>("SELECT * FROM links ORDER BY id"),
+    ]);
+    const revisionRow = await transaction.getFirstAsync<{ value: string }>("SELECT value FROM app_metadata WHERE key = 'data_revision'");
+    dataRevision = Number(revisionRow?.value ?? 0);
+    snapshot = {
+      todos: todoRows.map((row) => ({
+        id: row.id, title: row.title, description: row.description, dueDate: row.due_date, dueTime: row.due_time,
+        priority: row.priority as TodoPriority, isCompleted: row.is_completed === 1, isToday: row.is_today === 1,
+        isImportant: row.is_important === 1, createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at,
+      })),
+      notes: noteRows.map((row) => ({
+        id: row.id, title: row.title, content: row.content, isPinned: row.is_pinned === 1,
+        createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at,
+      })),
+      links: linkRows.map((row) => ({
+        id: row.id, title: row.title, url: row.url, description: row.description, isFavorite: row.is_favorite === 1,
+        createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at,
+      })),
+    };
+  });
+
+  if (!snapshot) throw new Error("A consistent data snapshot could not be created.");
+  return parseBackup(JSON.stringify({
+    format: "myhub-data-backup", formatVersion: 1, schemaVersion: CURRENT_SCHEMA_VERSION, dataRevision,
+    appVersion: Constants.expoConfig?.version ?? "unknown", exportedAt: now.toISOString(), data: snapshot,
+  }));
+}
+
+export async function replaceDataFromBackup(backup: MyHubBackup): Promise<void> {
+  const safeBackup = parseBackup(JSON.stringify(backup));
+  if (safeBackup.schemaVersion > CURRENT_SCHEMA_VERSION) {
+    throw new Error("This backup was created by a newer version of MyHub. Update the app before restoring it.");
+  }
+
+  const database = await getDatabase();
+  await database.withExclusiveTransactionAsync(async (transaction) => {
+    await transaction.execAsync("DELETE FROM todos; DELETE FROM notes; DELETE FROM links;");
+
+    for (const todo of safeBackup.data.todos) {
+      await transaction.runAsync(
+        `INSERT INTO todos (id, title, description, due_date, due_time, priority, is_completed, is_today, is_important, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        todo.id, todo.title, todo.description, todo.dueDate, todo.dueTime, todo.priority,
+        todo.isCompleted ? 1 : 0, todo.isToday ? 1 : 0, todo.isImportant ? 1 : 0,
+        todo.createdAt, todo.updatedAt, todo.deletedAt,
+      );
+    }
+    for (const note of safeBackup.data.notes) {
+      await transaction.runAsync(
+        "INSERT INTO notes (id, title, content, is_pinned, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        note.id, note.title, note.content, note.isPinned ? 1 : 0, note.createdAt, note.updatedAt, note.deletedAt,
+      );
+    }
+    for (const link of safeBackup.data.links) {
+      await transaction.runAsync(
+        "INSERT INTO links (id, title, url, description, is_favorite, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        link.id, link.title, link.url, link.description, link.isFavorite ? 1 : 0, link.createdAt, link.updatedAt, link.deletedAt,
+      );
+    }
+  });
+}
+
+export async function readDataRevision(): Promise<number> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ value: string }>("SELECT value FROM app_metadata WHERE key = 'data_revision'");
+  const revision = Number(row?.value ?? 0);
+  return Number.isSafeInteger(revision) && revision >= 0 ? revision : 0;
+}

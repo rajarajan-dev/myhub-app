@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 type Migration = {
   version: number;
@@ -73,6 +73,41 @@ const MIGRATIONS: readonly Migration[] = [
         key TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
       );
+    `,
+  },
+  {
+    version: 2,
+    sql: `
+      INSERT INTO app_metadata (key, value) VALUES ('data_revision', '0')
+        ON CONFLICT(key) DO NOTHING;
+
+      CREATE TRIGGER todos_data_revision_insert AFTER INSERT ON todos BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER todos_data_revision_update AFTER UPDATE ON todos BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER todos_data_revision_delete AFTER DELETE ON todos BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER notes_data_revision_insert AFTER INSERT ON notes BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER notes_data_revision_update AFTER UPDATE ON notes BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER notes_data_revision_delete AFTER DELETE ON notes BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER links_data_revision_insert AFTER INSERT ON links BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER links_data_revision_update AFTER UPDATE ON links BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER links_data_revision_delete AFTER DELETE ON links BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
     `,
   },
 ];

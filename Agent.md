@@ -10,6 +10,8 @@ MyHub is an all-in-one personal productivity app for organizing tasks, notes, an
 - **Notes:** Create and manage notes, edit their content, pin important notes, and quickly find saved information.
 - **Links:** Save URLs with titles and descriptions, mark favorites, and open them later.
 
+For the planned SQLite persistence, data export/import, and Google Drive backup architecture, follow [DATA_AND_BACKUP.md](./DATA_AND_BACKUP.md) before implementing data features.
+
 The broader mockup reference includes onboarding, a dashboard, lists and detail screens for all three features, add/edit forms, Google Drive sync, data management, and app settings.
 
 ## Visual reference assets

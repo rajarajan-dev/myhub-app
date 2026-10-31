@@ -2,6 +2,8 @@ This is an Expo/React Native mobile application targeting iOS and Android only. 
 
 For the product brief, visual design system, and checked-in reference artwork, read [Agent.md](./Agent.md) before implementing or changing app screens. Reference images are stored under `assets/onboarding/` and `assets/design-reference/`.
 
+Before implementing or changing app data storage, export/import, or Google Drive integration, read [DATA_AND_BACKUP.md](./DATA_AND_BACKUP.md). Follow its local-first SQLite architecture and staged backup/sync requirements.
+
 ## UI components
 
 - Use React Native Paper components for UI controls and components when creating new screens or changing existing UI. Check the installed `react-native-paper` package and its API before implementing a component.

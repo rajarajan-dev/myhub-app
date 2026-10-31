@@ -1,0 +1,118 @@
+# MyHub Data and Backup Implementation Guide
+
+This document is the implementation reference for persisting todos, notes, and links locally, and for adding export, import, and Google Drive backup. Read it before changing app data storage or implementing data management and sync features.
+
+## Product requirements
+
+- Todos, notes, and links must persist on device and remain available offline.
+- Users can export their data and later import it.
+- Users can optionally connect Google Drive for backup and restore from Settings.
+- Do not request Google account or Drive access during onboarding.
+- Keep the app usable when Drive is disconnected or unavailable.
+
+## Architecture
+
+### Local database
+
+- Use the installed `expo-sqlite` package as the source of truth for app data.
+- Keep onboarding completion in AsyncStorage; it is a small preference, not user content.
+- Add a typed database layer outside `src/app/`, with separate repositories for todos, notes, and links. Screens must use repositories rather than keeping records only in component state.
+- Use parameterized SQL statements for all values supplied by users.
+- Use transactions for multi-record operations, imports, and migrations where appropriate.
+- Create schema migrations from the first app-data schema. Track the applied schema version in SQLite and preserve user data through future upgrades.
+
+### Record identity and timestamps
+
+- Give every todo, note, and link a stable UUID stored as text. IDs must remain stable across export, import, and devices.
+- Store `createdAt` and `updatedAt` timestamps in a consistent UTC ISO 8601 format.
+- Include a nullable deletion timestamp (`deletedAt`) in the model/schema before implementing Drive sync. It will act as a tombstone so a deletion can propagate to another device.
+- Use indexes for fields used in common filters and sorting, such as todo completion/due date, note pin state, and link favorite state.
+
+### Initial data model
+
+Keep table fields aligned with the product and UI. The initial fields should include:
+
+- **Todos:** ID, title, optional description, optional due date and time, priority, completion status, add-to-today status, important status, timestamps, and deletion timestamp.
+- **Notes:** ID, title, content, pinned status, timestamps, and deletion timestamp. Store note content in a portable text format such as Markdown so exports do not depend on editor-specific data.
+- **Links:** ID, title, URL, optional description, favorite status, timestamps, and deletion timestamp.
+- **Metadata:** schema version and backup/sync metadata. Do not store authentication tokens in this table.
+
+Define enums and nullability explicitly in the schema and TypeScript model. Validate records at the repository boundary.
+
+## Export and import
+
+### Backup format
+
+- Use a versioned JSON format as the canonical, round-trippable backup format.
+- Include a format identifier, backup format version, database schema version, export timestamp, app version, and arrays for todos, notes, and links.
+- Keep the format independent of SQLite table layout so the schema can evolve without invalidating old backup files.
+- Include deleted records when needed for sync-capable backups; decide separately whether a user-facing export should include deleted records.
+
+### Export flow
+
+1. Read a consistent snapshot from SQLite.
+2. Serialize and validate the backup document.
+3. Write it to an app-controlled temporary/document location using Expo-supported file APIs.
+4. Present the native share/save flow.
+5. Remove temporary files when they are no longer needed, and show a clear success or failure result.
+
+### Import flow
+
+1. Let the user select a backup file through the native file picker.
+2. Parse it and validate the format, version, record shapes, IDs, and field values before changing the database.
+3. Show a preview with record counts and the selected import behavior.
+4. Support two explicit choices: **Replace all data** and **Merge data**.
+5. Apply the selected import in a database transaction. A failure must roll back fully and preserve current data.
+6. Report the result and refresh any open lists/details from the database.
+
+For merge, use stable IDs to prevent duplicates. Define a deterministic same-ID conflict policy before implementation; make the outcome understandable and test it. Do not silently replace the entire local database when the user selected merge.
+
+Treat imported files as untrusted input: enforce a reasonable file-size limit, reject malformed or unsupported future versions, validate URLs and enum values, and avoid executing imported SQL.
+
+## Google Drive backup
+
+- Put account connection, backup, and restore actions under **Settings → Google Drive Sync**.
+- Begin with user-initiated backup and restore. Do not add automatic/background sync until manual round trips and conflict rules are reliable.
+- Store a backup file in an app-private Drive location with the narrowest suitable OAuth scope. Do not request broad access to the user's entire Drive.
+- Keep access and refresh tokens in platform secure storage, never in SQLite, logs, or exported backup metadata.
+- Show connection state, last successful backup time, and actionable errors. Local SQLite reads and writes must continue when Drive is signed out or offline.
+- Reuse the versioned JSON backup format for Drive so local export/import and Drive restore share validation and migration code.
+- Do not ask for Drive permission during onboarding.
+
+### Future multi-device sync
+
+Treat synchronization as a separate phase from backup/restore. Before adding automatic sync, define:
+
+- How simultaneous edits to the same UUID are resolved.
+- How tombstones are retained and eventually cleaned up.
+- Whether sync is whole-snapshot or record-level.
+- How retries, partial network failures, and account changes are handled.
+- How users can see and recover from conflicts.
+
+Do not imply that a one-way backup is live synchronization.
+
+## Suggested implementation sequence
+
+1. Design and add the versioned SQLite schema and migration runner.
+2. Add typed models, validation, and CRUD repositories; test them with a temporary/in-memory database where supported.
+3. Replace placeholder feature data with repository-backed Todos, Notes, and Links flows.
+4. Add versioned JSON export and file sharing.
+5. Add validated import with preview, replace/merge choices, and transactional rollback.
+6. Add Settings UI for Google account connection and manual Drive backup/restore.
+7. Decide sync conflict rules and only then add automatic multi-device sync.
+
+## Testing and quality requirements
+
+- Unit test schema migrations, repository CRUD, sorting/filtering, validation, and date/priority handling.
+- Test export/import round trips for all three record types and every supported backup version.
+- Test malformed files, unsupported versions, duplicate IDs, merge conflicts, replace behavior, and transaction rollback.
+- Test with empty and large datasets, app restarts, and schema upgrades.
+- Test Drive sign-out, offline operation, upload/download failures, expired authentication, and account changes before shipping Drive support.
+- Never log record contents, access tokens, or backup files.
+
+## Expo implementation rules
+
+- Check the installed Expo SDK major version and read matching Expo docs before using Expo, file-system, document-picker, sharing, authentication, or SQLite APIs.
+- Install Expo-compatible packages with `npx expo install <package>` (or `bunx expo install` in a Bun project).
+- Configure native behavior through app config and config plugins. Do not hand-edit generated `ios/` or `android/` folders.
+- Run lint, typecheck, and relevant unit tests before completing each implementation phase.

@@ -2,6 +2,8 @@
 
 MyHub is an Expo and React Native app for iOS and Android. See [Agent.md](./Agent.md) for the product brief, design system, and checked-in visual references.
 
+See [DATA_AND_BACKUP.md](./DATA_AND_BACKUP.md) for the implementation plan for SQLite persistence, import/export, and Google Drive backup.
+
 ## Get started
 
 Install dependencies with Yarn:

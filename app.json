@@ -13,7 +13,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.rajarajan.myhub",
-      "icon": "./assets/images/myhub-icon.png"
+      "icon": "./assets/images/myhub-icon.png",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.rajarajan.myhub",

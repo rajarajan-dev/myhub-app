@@ -1,6 +1,3 @@
-import { FEATURE_PLACEHOLDERS } from "@/constants/featurePlaceholders";
-import FeaturePlaceholderScreen from "@/screens/shared/FeaturePlaceholderScreen";
+import LinksScreen from "@/screens/links";
 
-export default function LinksScreen() {
-  return <FeaturePlaceholderScreen feature={FEATURE_PLACEHOLDERS.links} />;
-}
+export default LinksScreen;

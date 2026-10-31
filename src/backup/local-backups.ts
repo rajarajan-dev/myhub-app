@@ -3,8 +3,17 @@ import * as Sharing from "expo-sharing";
 import { createBackupSnapshot, mergeDataFromBackup, replaceDataFromBackup } from "@/data/backup/backup-service";
 import { getBackupCounts, MAX_BACKUP_BYTES, parseBackup, serializeBackup, type MyHubBackup } from "@/data/backup/backup-format";
 
+export const MAX_RECOVERY_COPIES = 5;
+
 function timestampForFilename(value: string) {
   return value.replace(/[:.]/g, "-");
+}
+
+export function getRecoveryFileNamesToRemove(fileNames: string[], keep = MAX_RECOVERY_COPIES): string[] {
+  return fileNames
+    .filter((name) => name.startsWith("before-restore-") && name.endsWith(".json"))
+    .sort((left, right) => right.localeCompare(left))
+    .slice(Math.max(0, keep));
 }
 
 export async function exportBackupFile(): Promise<void> {
@@ -29,6 +38,18 @@ export async function createPreRestoreRecoveryCopy(): Promise<void> {
   directory.create({ intermediates: true, idempotent: true });
   const file = new File(directory, `before-restore-${timestampForFilename(backup.exportedAt)}.json`);
   await file.write(serializeBackup(backup));
+
+  // Keep a small rolling set so repeated restores cannot grow private storage
+  // without bound. The just-created copy sorts first and is always retained.
+  try {
+    const recoveryFiles = directory.list().filter((entry) => entry instanceof File);
+    const namesToRemove = new Set(getRecoveryFileNamesToRemove(recoveryFiles.map((entry) => entry.name)));
+    for (const recoveryFile of recoveryFiles) {
+      if (namesToRemove.has(recoveryFile.name)) recoveryFile.delete();
+    }
+  } catch {
+    // The completed recovery copy remains usable even if old-copy cleanup fails.
+  }
 }
 
 export async function replaceWithBackup(backup: MyHubBackup): Promise<ReturnType<typeof getBackupCounts>> {

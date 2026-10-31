@@ -1,5 +1,5 @@
-import { downloadDriveBackup, listDriveBackups, uploadDriveBackup } from "../google-drive";
-import { compressBackupForDrive, decompressDriveBackup } from "../compressed-backup";
+import { downloadDriveBackup, listDriveBackups, uploadDriveBackup, validateDriveDownloadSize } from "../google-drive";
+import { compressBackupForDrive, decompressDriveBackup, MAX_COMPRESSED_BACKUP_ENVELOPE_BYTES } from "../compressed-backup";
 
 function jsonResponse(payload: unknown, status = 200, headers?: Record<string, string>) {
   return new Response(JSON.stringify(payload), { status, headers });
@@ -52,22 +52,30 @@ describe("Google Drive backup transport", () => {
       .mockResolvedValueOnce(new Response("corrupt", { status: 200 }));
 
     await expect(uploadDriveBackup("token", "expected", { todos: 0, notes: 0, links: 0 }, "2026-10-31T10:00:00.000Z", fetcher as typeof fetch)).rejects.toThrow("did not match");
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(fetcher.mock.calls[3]?.[1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("cancels a resumable session when the content upload fails", async () => {
+    const fetcher = jest.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { Location: "https://upload.example/resumable" } }))
+      .mockResolvedValueOnce(new Response("", { status: 500 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(uploadDriveBackup("token", "expected", { todos: 0, notes: 0, links: 0 }, "2026-10-31T10:00:00.000Z", fetcher as typeof fetch))
+      .rejects.toThrow("HTTP 500");
+    expect(fetcher.mock.calls[2]?.[1]).toMatchObject({ method: "DELETE" });
   });
 
   it("downloads backups and reports authorization errors clearly", async () => {
-    const fetcher = jest.fn().mockResolvedValueOnce(new Response("backup-json", { status: 200 }));
-    await expect(downloadDriveBackup("token", "backup-1", fetcher as typeof fetch)).resolves.toBe("backup-json");
-    await expect(downloadDriveBackup("token", "backup-1", (async () => new Response("", { status: 401 })) as typeof fetch)).rejects.toThrow("Reconnect your account");
+    await expect(downloadDriveBackup("token", "backup-1", async () => "backup-json")).resolves.toBe("backup-json");
+    await expect(downloadDriveBackup("token", "backup-1", async () => { throw new Error("response has status: 401"); }))
+      .rejects.toThrow("Reconnect your account");
   });
 
-  it("rejects oversized Drive downloads before parsing their contents", async () => {
-    const fetcher = async () => new Response("oversized", {
-      status: 200,
-      headers: { "Content-Length": "999999999" },
-    });
-    await expect(downloadDriveBackup("token", "backup-1", fetcher as typeof fetch))
-      .rejects.toThrow("too large to download safely");
+  it("rejects oversized downloads using a byte limit", () => {
+    expect(() => validateDriveDownloadSize(MAX_COMPRESSED_BACKUP_ENVELOPE_BYTES + 1))
+      .toThrow("too large to download safely");
   });
 
   it("compresses Drive payloads and reads earlier uncompressed backups", () => {

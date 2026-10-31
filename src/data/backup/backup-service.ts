@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { getDatabase } from "../database";
 import { CURRENT_SCHEMA_VERSION } from "../migrations";
 import type { LinkRecord, Note, Todo, TodoPriority } from "../models";
+import { migrateBackupToCurrentSchema } from "./backup-migrations";
 import { parseBackup, type MyHubBackup } from "./backup-format";
 
 type TodoRow = Omit<Todo, "dueDate" | "dueTime" | "isCompleted" | "isToday" | "isImportant" | "createdAt" | "updatedAt" | "deletedAt"> & {
@@ -46,10 +47,7 @@ export async function createBackupSnapshot(now = new Date()): Promise<MyHubBacku
 }
 
 export async function replaceDataFromBackup(backup: MyHubBackup): Promise<void> {
-  const safeBackup = parseBackup(JSON.stringify(backup));
-  if (safeBackup.schemaVersion > CURRENT_SCHEMA_VERSION) {
-    throw new Error("This backup was created by a newer version of MyHub. Update the app before restoring it.");
-  }
+  const safeBackup = migrateBackupToCurrentSchema(parseBackup(JSON.stringify(backup)));
 
   const database = await getDatabase();
   await database.withExclusiveTransactionAsync(async (transaction) => {
@@ -86,10 +84,7 @@ export async function replaceDataFromBackup(backup: MyHubBackup): Promise<void> 
 }
 
 export async function mergeDataFromBackup(backup: MyHubBackup): Promise<void> {
-  const safeBackup = parseBackup(JSON.stringify(backup));
-  if (safeBackup.schemaVersion > CURRENT_SCHEMA_VERSION) {
-    throw new Error("This backup was created by a newer version of MyHub. Update the app before importing it.");
-  }
+  const safeBackup = migrateBackupToCurrentSchema(parseBackup(JSON.stringify(backup)));
 
   const database = await getDatabase();
   await database.withExclusiveTransactionAsync(async (transaction) => {

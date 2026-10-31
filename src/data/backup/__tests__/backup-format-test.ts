@@ -1,4 +1,5 @@
 import { BACKUP_FORMAT, parseBackup, serializeBackup, validateBackup } from "../backup-format";
+import { migrateBackupToCurrentSchema } from "../backup-migrations";
 
 const sampleBackup = {
   format: BACKUP_FORMAT,
@@ -34,5 +35,15 @@ describe("MyHub backup format", () => {
 
   it("rejects an invalid deletion date instead of dropping tombstones", () => {
     expect(() => validateBackup({ ...sampleBackup, data: { ...sampleBackup.data, notes: [{ ...sampleBackup.data.notes[0], deletedAt: "yesterday" }] } })).toThrow("deletion timestamp");
+  });
+
+  it("migrates a schema v1 backup to the current schema", () => {
+    const oldBackup = validateBackup({ ...sampleBackup, schemaVersion: 1 });
+    expect(migrateBackupToCurrentSchema(oldBackup)).toEqual({ ...oldBackup, schemaVersion: 2 });
+  });
+
+  it("rejects unsupported future data schemas", () => {
+    const newerBackup = validateBackup({ ...sampleBackup, schemaVersion: 3 });
+    expect(() => migrateBackupToCurrentSchema(newerBackup)).toThrow("newer version of MyHub");
   });
 });

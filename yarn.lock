@@ -4038,6 +4038,11 @@ expo-constants@~58.0.14:
     "@expo/env" "~2.5.3"
     "@expo/require-utils" "^58.0.5"
 
+expo-crypto@~58.0.7:
+  version "58.0.7"
+  resolved "https://registry.yarnpkg.com/expo-crypto/-/expo-crypto-58.0.7.tgz#c3fba328a04585a3e74437672cd5ed79ab36af1b"
+  integrity sha512-g+4i4UpqQ5jNy1VPRvVVvr9aIdh8WwvxbpwL2ntiSESDRsXyVSeb8JM6tHVdC3b9J2nGxjtrhrsaWOo0jbSxlA==
+
 expo-device@~58.0.5:
   version "58.0.5"
   resolved "https://registry.yarnpkg.com/expo-device/-/expo-device-58.0.5.tgz#eb931a584ee667a5be4c29b3a9250a20d9f5517f"

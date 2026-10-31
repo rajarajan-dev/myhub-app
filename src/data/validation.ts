@@ -1,0 +1,147 @@
+import type {
+  CreateLinkInput,
+  CreateNoteInput,
+  CreateTodoInput,
+  TodoPriority,
+} from "./models";
+
+const MAX_TITLE_LENGTH = 300;
+
+export class DataValidationError extends Error {
+  constructor(
+    message: string,
+    readonly field: string,
+  ) {
+    super(message);
+    this.name = "DataValidationError";
+  }
+}
+
+export function validateRecordId(id: string): string {
+  if (typeof id !== "string" || id.trim().length === 0) {
+    throw new DataValidationError("A record ID is required.", "id");
+  }
+  return id;
+}
+
+function validateTitle(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new DataValidationError("A title is required.", "title");
+  }
+
+  const title = value.trim();
+  if (!title) throw new DataValidationError("A title is required.", "title");
+  if (title.length > MAX_TITLE_LENGTH) {
+    throw new DataValidationError(
+      `A title must be ${MAX_TITLE_LENGTH} characters or fewer.`,
+      "title",
+    );
+  }
+
+  return title;
+}
+
+function validateOptionalText(
+  value: unknown,
+  field: string,
+): string | null {
+  if (value == null) return null;
+  if (typeof value !== "string") {
+    throw new DataValidationError(`${field} must be text.`, field);
+  }
+
+  const text = value.trim();
+  return text.length > 0 ? text : null;
+}
+
+function validateBoolean(value: unknown, field: string, fallback: boolean) {
+  if (value === undefined) return fallback;
+  if (typeof value !== "boolean") {
+    throw new DataValidationError(`${field} must be true or false.`, field);
+  }
+  return value;
+}
+
+function validateDueDate(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new DataValidationError("Due date must use YYYY-MM-DD format.", "dueDate");
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new DataValidationError("Due date is invalid.", "dueDate");
+  }
+
+  return value;
+}
+
+function validateDueTime(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+    throw new DataValidationError("Due time must use HH:mm format.", "dueTime");
+  }
+  return value;
+}
+
+export function isTodoPriority(value: unknown): value is TodoPriority {
+  return value === "low" || value === "medium" || value === "high";
+}
+
+export function validateTodoInput(input: CreateTodoInput): Required<CreateTodoInput> {
+  const dueDate = validateDueDate(input.dueDate);
+  const dueTime = validateDueTime(input.dueTime);
+  if (dueTime && !dueDate) {
+    throw new DataValidationError("A due date is required when a due time is set.", "dueTime");
+  }
+
+  const priority = input.priority ?? "medium";
+  if (!isTodoPriority(priority)) {
+    throw new DataValidationError("Priority must be low, medium, or high.", "priority");
+  }
+
+  return {
+    title: validateTitle(input.title),
+    description: validateOptionalText(input.description, "description"),
+    dueDate,
+    dueTime,
+    priority,
+    isCompleted: validateBoolean(input.isCompleted, "isCompleted", false),
+    isToday: validateBoolean(input.isToday, "isToday", false),
+    isImportant: validateBoolean(input.isImportant, "isImportant", false),
+  };
+}
+
+export function validateNoteInput(input: CreateNoteInput): Required<CreateNoteInput> {
+  if (input.content !== undefined && typeof input.content !== "string") {
+    throw new DataValidationError("Note content must be text.", "content");
+  }
+
+  return {
+    title: validateTitle(input.title),
+    content: input.content ?? "",
+    isPinned: validateBoolean(input.isPinned, "isPinned", false),
+  };
+}
+
+export function validateLinkInput(input: CreateLinkInput): Required<CreateLinkInput> {
+  const url = typeof input.url === "string" ? input.url.trim() : "";
+  if (!url) throw new DataValidationError("A URL is required.", "url");
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new DataValidationError("Enter a valid URL.", "url");
+  }
+  if ((parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") || !parsedUrl.hostname) {
+    throw new DataValidationError("URL must start with http:// or https://.", "url");
+  }
+
+  return {
+    title: validateTitle(input.title),
+    url,
+    description: validateOptionalText(input.description, "description"),
+    isFavorite: validateBoolean(input.isFavorite, "isFavorite", false),
+  };
+}

@@ -32,11 +32,12 @@ function makeCommands(): jest.Mocked<LinkCommands> {
 
 describe("Links screen logic", () => {
   it("prepares a blank form and maps a saved link to an edit form", () => {
-    expect(getLinkForm()).toEqual({ title: "", url: "", description: "" });
+    expect(getLinkForm()).toEqual({ title: "", url: "", description: "", isFavorite: false });
     expect(getLinkForm(makeLink({ description: null }))).toEqual({
       title: "React Native Docs",
       url: "https://reactnative.dev",
       description: "",
+      isFavorite: false,
     });
   });
 
@@ -50,7 +51,7 @@ describe("Links screen logic", () => {
 
   it("creates a link from the form with favourites off by default", async () => {
     const commands = makeCommands();
-    const form = { title: "Docs", url: "https://example.com", description: "Reference" };
+    const form = { title: "Docs", url: "https://example.com", description: "Reference", isFavorite: false };
 
     await expect(saveLink(commands, form)).resolves.toBe("created");
     expect(commands.create).toHaveBeenCalledWith({ ...form, isFavorite: false });
@@ -60,7 +61,7 @@ describe("Links screen logic", () => {
   it("updates the selected link and preserves its favourite status", async () => {
     const commands = makeCommands();
     const link = makeLink({ isFavorite: true });
-    const form = { title: "Updated title", url: link.url, description: "Updated" };
+    const form = { title: "Updated title", url: link.url, description: "Updated", isFavorite: true };
 
     await expect(saveLink(commands, form, link)).resolves.toBe("updated");
     expect(commands.update).toHaveBeenCalledWith(link.id, { ...form, isFavorite: true });

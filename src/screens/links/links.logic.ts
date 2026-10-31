@@ -6,6 +6,7 @@ export type LinkForm = {
   title: string;
   url: string;
   description: string;
+  isFavorite: boolean;
 };
 
 export type LinkCommands = {
@@ -18,6 +19,7 @@ export const EMPTY_LINK_FORM: LinkForm = {
   title: "",
   url: "",
   description: "",
+  isFavorite: false,
 };
 
 export function getLinkForm(link?: LinkRecord | null): LinkForm {
@@ -26,6 +28,7 @@ export function getLinkForm(link?: LinkRecord | null): LinkForm {
     title: link.title,
     url: link.url,
     description: link.description ?? "",
+    isFavorite: link.isFavorite,
   };
 }
 
@@ -42,15 +45,12 @@ export function filterLinks(
   );
 }
 
-export function toLinkInput(
-  form: LinkForm,
-  isFavorite = false,
-): CreateLinkInput {
+export function toLinkInput(form: LinkForm): CreateLinkInput {
   return {
     title: form.title,
     url: form.url,
     description: form.description,
-    isFavorite,
+    isFavorite: form.isFavorite,
   };
 }
 
@@ -59,7 +59,7 @@ export async function saveLink(
   form: LinkForm,
   editingLink?: LinkRecord | null,
 ): Promise<"created" | "updated"> {
-  const input = toLinkInput(form, editingLink?.isFavorite ?? false);
+  const input = toLinkInput(form);
   if (editingLink) {
     await repository.update(editingLink.id, input);
     return "updated";

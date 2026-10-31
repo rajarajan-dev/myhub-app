@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
 import { DASHBOARD_COPY, DASHBOARD_FEATURES } from "@/constants/dashboard";
 import { getDataLayer, type LinkRecord, type Note, type Todo } from "@/data";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
 import {
   createRecentItems,
   formatUpdatedAt,
@@ -33,6 +34,7 @@ const RECENT_ITEM_LIMIT = 4;
 
 export default function DashboardScreen() {
   const theme = useTheme();
+  const { settings } = useAppSettings();
   const router = useRouter();
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
@@ -70,7 +72,7 @@ export default function DashboardScreen() {
   );
 
   const counts = useMemo(() => getDashboardCounts(data), [data]);
-  const recentItems = useMemo(() => createRecentItems(data), [data]);
+  const recentItems = useMemo(() => createRecentItems(data, settings.dateFormat), [data, settings.dateFormat]);
   const displayedItems = showAllRecent
     ? recentItems
     : recentItems.slice(0, RECENT_ITEM_LIMIT);
@@ -154,8 +156,8 @@ export default function DashboardScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20 }}
         keyboardShouldPersistTaps="handled"

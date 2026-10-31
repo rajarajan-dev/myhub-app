@@ -1,16 +1,18 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router/js-tabs";
 import { APP_COLORS } from "@/constants/app";
+import { useTheme } from "react-native-paper";
 
 const TAB_ICON_SIZE = 22;
 
 export default function TabLayout() {
+  const theme = useTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: APP_COLORS.primary,
-        tabBarInactiveTintColor: APP_COLORS.textSecondary,
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
         tabBarLabelStyle: {
           fontFamily: "Inter_500Medium",
           fontSize: 12,
@@ -19,8 +21,8 @@ export default function TabLayout() {
           height: 64,
           paddingTop: 6,
           paddingBottom: 6,
-          backgroundColor: APP_COLORS.surface,
-          borderTopColor: APP_COLORS.border,
+          backgroundColor: theme.colors.surface,
+          borderTopColor: theme.colors.outline,
         },
       }}
     >

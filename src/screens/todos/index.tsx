@@ -23,6 +23,8 @@ import {
   useTheme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { formatAppDate } from "@/settings/app-settings";
 import {
   deleteTodo,
   filterTodos,
@@ -45,15 +47,6 @@ const PRIORITY_COLORS: Record<TodoPriority, string> = {
   high: APP_COLORS.highPriority,
 };
 
-function formatDueDate(value: string): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 function formatTime(value: string): string {
   const [hours, minutes] = value.split(":").map(Number);
   return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
@@ -68,6 +61,7 @@ function isOverdue(todo: Todo): boolean {
 
 export default function TodosScreen() {
   const theme = useTheme();
+  const { settings } = useAppSettings();
   const [todos, setTodos] = useState<Todo[]>([]);
   const [filter, setFilter] = useState<TodoFilter>("all");
   const [search, setSearch] = useState("");
@@ -115,8 +109,8 @@ export default function TodosScreen() {
   }, []);
 
   const visibleTodos = useMemo(
-    () => filterTodos(todos, filter, search, getLocalDateString(new Date())),
-    [todos, filter, search],
+    () => filterTodos(todos, filter, search, getLocalDateString(new Date()), settings.showCompletedTodos),
+    [todos, filter, search, settings.showCompletedTodos],
   );
 
   const openCreateForm = () => {
@@ -235,7 +229,7 @@ export default function TodosScreen() {
                 style={{ marginRight: 5 }}
               />
               <Text variant="bodySmall" style={{ color: overdue ? APP_COLORS.overdue : theme.colors.onSurfaceVariant }}>
-                {getTodoDescription(item)}
+                {getTodoDescription(item, getLocalDateString(new Date()), settings.dateFormat)}
               </Text>
             </View>
           </View>
@@ -252,8 +246,8 @@ export default function TodosScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
         <Text variant="headlineSmall" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
           Todos
@@ -354,7 +348,7 @@ export default function TodosScreen() {
                   onPress={() => setActivePicker(activePicker === "date" ? null : "date")}
                   style={{ flex: 1, borderRadius: 6 }}
                 >
-                  {form.dueDate ? formatDueDate(form.dueDate) : "Due date"}
+                  {form.dueDate ? formatAppDate(form.dueDate, settings.dateFormat) : "Due date"}
                 </Button>
                 <Button
                   mode="outlined"
@@ -449,7 +443,7 @@ export default function TodosScreen() {
                 <Text variant="labelMedium" style={{ color: PRIORITY_COLORS[detailTodo.priority] }}>
                   {detailTodo.priority.toUpperCase()} PRIORITY
                 </Text>
-                {detailTodo.dueDate ? <Text variant="bodySmall">{formatDueDate(detailTodo.dueDate)}{detailTodo.dueTime ? ` · ${formatTime(detailTodo.dueTime)}` : ""}</Text> : null}
+                {detailTodo.dueDate ? <Text variant="bodySmall">{formatAppDate(detailTodo.dueDate, settings.dateFormat)}{detailTodo.dueTime ? ` · ${formatTime(detailTodo.dueTime)}` : ""}</Text> : null}
               </View>
               {detailTodo.description ? <Text variant="bodyMedium">{detailTodo.description}</Text> : null}
               <Button

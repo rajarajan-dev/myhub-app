@@ -16,8 +16,8 @@ export default function AboutScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 4 }}>
         <IconButton icon="arrow-left" accessibilityLabel="Back" onPress={() => router.back()} />
         <Text

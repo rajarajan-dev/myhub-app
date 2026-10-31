@@ -21,6 +21,8 @@ import {
   useTheme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
 import {
   deleteNote,
   filterNotes,
@@ -32,14 +34,16 @@ import {
   type NoteForm,
 } from "./notes.logic";
 
-function formatUpdatedAt(value: string): string {
+function formatUpdatedAt(value: string, dateFormat: DateFormatPreference): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return formatAppDate(localDate, dateFormat);
 }
 
 export default function NotesScreen() {
   const theme = useTheme();
+  const { settings } = useAppSettings();
   const [notes, setNotes] = useState<Note[]>([]);
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [search, setSearch] = useState("");
@@ -199,7 +203,7 @@ export default function NotesScreen() {
               {preview || "No content"}
             </Text>
             <Text variant="labelSmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
-              {formatUpdatedAt(item.updatedAt)}
+              {formatUpdatedAt(item.updatedAt, settings.dateFormat)}
             </Text>
           </View>
           <IconButton
@@ -215,8 +219,8 @@ export default function NotesScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
         <Text variant="headlineSmall" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
           Notes
@@ -333,7 +337,7 @@ export default function NotesScreen() {
             <Dialog.Title>{detailNote.title}</Dialog.Title>
             <Dialog.Content>
               <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
-                Updated {formatUpdatedAt(detailNote.updatedAt)}
+                Updated {formatUpdatedAt(detailNote.updatedAt, settings.dateFormat)}
               </Text>
               <ScrollView style={{ maxHeight: 360 }}>
                 <Text variant="bodyMedium" style={{ color: theme.colors.onSurface }}>{detailNote.content || "No content"}</Text>

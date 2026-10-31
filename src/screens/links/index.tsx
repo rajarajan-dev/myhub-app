@@ -233,9 +233,10 @@ export default function LinksScreen() {
   return (
     <SafeAreaView
       className="flex-1 bg-background"
+      style={{ backgroundColor: theme.colors.background }}
       edges={["top", "left", "right"]}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
         <Text variant="headlineSmall" style={{ color: theme.colors.onSurface }}>
           Links

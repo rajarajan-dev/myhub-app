@@ -59,8 +59,8 @@ export default function HelpFeedbackScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 4 }}>
         <IconButton icon="arrow-left" accessibilityLabel="Back" onPress={() => router.back()} />
         <Text
@@ -88,7 +88,7 @@ export default function HelpFeedbackScreen() {
                 descriptionNumberOfLines={3}
                 left={({ color }) => <List.Icon icon={topic.icon} color={color} />}
                 titleStyle={{ fontFamily: "Inter_500Medium" }}
-                style={{ paddingVertical: 8 }}
+                style={{ paddingVertical: 8, paddingLeft: 16 }}
               />
               {index < HELP_TOPICS.length - 1 ? <Divider style={{ marginLeft: 56 }} /> : null}
             </View>
@@ -107,6 +107,7 @@ export default function HelpFeedbackScreen() {
             description={DEVELOPER_CONTACT.email}
             left={({ color }) => <List.Icon icon="email-outline" color={color} />}
             titleStyle={{ fontFamily: "Inter_500Medium" }}
+            style={{ paddingLeft: 16 }}
           />
           <Divider style={{ marginLeft: 56 }} />
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, padding: 16 }}>

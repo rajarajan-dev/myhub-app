@@ -7,9 +7,8 @@ import {
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { PaperProvider } from "react-native-paper";
 import { useEffect } from "react";
-import { myHubPaperTheme } from "@/theme/paper";
+import { AppSettingsProvider } from "@/settings/AppSettingsProvider";
 import "../../global.css";
 
 void SplashScreen.preventAutoHideAsync();
@@ -33,8 +32,8 @@ export default function RootLayout() {
   }
 
   return (
-    <PaperProvider theme={myHubPaperTheme}>
+    <AppSettingsProvider>
       <Stack screenOptions={{ headerShown: false }} />
-    </PaperProvider>
+    </AppSettingsProvider>
   );
 }

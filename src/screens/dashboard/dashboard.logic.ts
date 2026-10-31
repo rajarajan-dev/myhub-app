@@ -1,6 +1,7 @@
 import type { LinkRecord, Note, Todo } from "@/data";
 import { DASHBOARD_COPY, DASHBOARD_FEATURES } from "@/constants/dashboard";
 import type { DashboardRoute } from "@/constants/dashboard";
+import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
 
 export type DashboardRecords = {
   todos: readonly Todo[];
@@ -45,7 +46,7 @@ function truncate(value: string, maximumLength = 58): string {
   return `${normalized.slice(0, maximumLength - 1).trimEnd()}…`;
 }
 
-function todoSubtitle(todo: Todo): string {
+function todoSubtitle(todo: Todo, dateFormat: DateFormatPreference): string {
   if (!todo.dueDate) return todo.description ? truncate(todo.description) : "Todo";
   const [year, month, day] = todo.dueDate.split("-").map(Number);
   const dueDate = new Date(year, month - 1, day);
@@ -56,7 +57,7 @@ function todoSubtitle(todo: Todo): string {
     ? "Today"
     : difference === 1
       ? "Tomorrow"
-      : dueDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      : formatAppDate(todo.dueDate, dateFormat);
   if (!todo.dueTime) return dateLabel;
   const [hours, minutes] = todo.dueTime.split(":").map(Number);
   const timeLabel = new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
@@ -66,12 +67,15 @@ function todoSubtitle(todo: Todo): string {
   return `${dateLabel} · ${timeLabel}`;
 }
 
-export function createRecentItems(records: DashboardRecords): DashboardRecentItem[] {
+export function createRecentItems(
+  records: DashboardRecords,
+  dateFormat: DateFormatPreference = "system",
+): DashboardRecentItem[] {
   const todos = records.todos.map((todo) => ({
     id: todo.id,
     type: "todo" as const,
     title: todo.title,
-    subtitle: todoSubtitle(todo),
+    subtitle: todoSubtitle(todo, dateFormat),
     updatedAt: todo.updatedAt,
   }));
   const notes = records.notes.map((note) => ({

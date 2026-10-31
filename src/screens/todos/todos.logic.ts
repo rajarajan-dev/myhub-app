@@ -1,4 +1,5 @@
 import type { CreateTodoInput, Todo, TodoPriority, UpdateTodoInput } from "@/data";
+import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
 
 export type TodoFilter = "all" | "today" | "upcoming" | "completed";
 
@@ -71,12 +72,14 @@ export function filterTodos(
   filter: TodoFilter,
   search: string,
   today: string,
+  showCompletedTodos = true,
 ): Todo[] {
   const query = search.trim().toLocaleLowerCase();
   return todos.filter((todo) => {
     if (filter === "completed" && !todo.isCompleted) return false;
     if (filter === "today" && (todo.isCompleted || !(todo.isToday || todo.dueDate === today))) return false;
     if (filter === "upcoming" && (todo.isCompleted || !todo.dueDate || todo.dueDate <= today)) return false;
+    if (filter === "all" && !showCompletedTodos && todo.isCompleted) return false;
     if (!query) return true;
     return `${todo.title} ${todo.description ?? ""}`.toLocaleLowerCase().includes(query);
   });
@@ -119,6 +122,7 @@ export async function deleteTodo(repository: TodoCommands, todo: Todo): Promise<
 export function getTodoDescription(
   todo: Todo,
   today = getLocalDateString(new Date()),
+  dateFormat: DateFormatPreference = "system",
 ): string {
   if (!todo.dueDate) return todo.isToday ? "Today" : "No due date";
   const tomorrowDate = parseLocalDate(today);
@@ -130,8 +134,7 @@ export function getTodoDescription(
   } else if (todo.dueDate === tomorrow) {
     dateLabel = "Tomorrow";
   } else {
-    const dueDate = parseLocalDate(todo.dueDate);
-    dateLabel = dueDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    dateLabel = formatAppDate(todo.dueDate, dateFormat);
   }
 
   let timeLabel = todo.dueTime;

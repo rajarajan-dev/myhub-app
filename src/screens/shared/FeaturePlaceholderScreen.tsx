@@ -4,7 +4,6 @@ import { ScrollView, View } from "react-native";
 import { Card, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { FeaturePlaceholderConfig } from "@/constants/featurePlaceholders";
-import { APP_COLORS } from "@/constants/app";
 
 type Props = {
   feature: FeaturePlaceholderConfig;
@@ -14,8 +13,8 @@ export default function FeaturePlaceholderScreen({ feature }: Props) {
   const theme = useTheme();
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24 }}>
         <Text
           variant="headlineSmall"
@@ -30,7 +29,7 @@ export default function FeaturePlaceholderScreen({ feature }: Props) {
           {feature.description}
         </Text>
 
-        <Card mode="contained" style={{ marginTop: 24, backgroundColor: APP_COLORS.surface }}>
+        <Card mode="contained" style={{ marginTop: 24, backgroundColor: theme.colors.surface }}>
           <Card.Content style={{ paddingVertical: 0 }}>
             {feature.items.map((item, index) => (
               <View

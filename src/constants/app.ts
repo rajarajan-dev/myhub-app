@@ -26,6 +26,7 @@ export const APP_COLORS = {
 
 export const STORAGE_KEYS = {
   onboardingComplete: "myhub:onboarding-complete",
+  appSettings: "myhub:app-settings",
 } as const;
 
 export const APP_NAME = "MyHub";

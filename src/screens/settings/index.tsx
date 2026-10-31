@@ -73,8 +73,8 @@ export default function SettingsScreen() {
   const [selectedSection, setSelectedSection] = useState<SettingsSection | null>(null);
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 4 }}>
         <IconButton icon="arrow-left" accessibilityLabel="Back" onPress={() => router.back()} />
         <Text variant="titleMedium" style={{ flex: 1, textAlign: "center", marginRight: 48, fontFamily: "Inter_600SemiBold" }}>
@@ -94,6 +94,10 @@ export default function SettingsScreen() {
                 onPress={() => {
                   if (section.id === "about") {
                     router.push("/settings/about");
+                    return;
+                  }
+                  if (section.id === "app-settings") {
+                    router.push("/settings/app");
                     return;
                   }
                   if (section.id === "help-feedback") {

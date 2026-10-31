@@ -76,6 +76,12 @@ describe("Todos screen logic", () => {
     expect(filterTodos(todos, "all", "ARJUN", "2026-10-31").map((todo) => todo.id)).toEqual(["todo-1"]);
   });
 
+  it("can hide completed todos from the All filter while preserving the Completed filter", () => {
+    const todos = [makeTodo({ id: "open" }), makeTodo({ id: "done", isCompleted: true })];
+    expect(filterTodos(todos, "all", "", "2026-10-31", false).map((todo) => todo.id)).toEqual(["open"]);
+    expect(filterTodos(todos, "completed", "", "2026-10-31", false).map((todo) => todo.id)).toEqual(["done"]);
+  });
+
   it("saves new and edited todos with their form values", async () => {
     const commands = makeCommands();
     const form = {

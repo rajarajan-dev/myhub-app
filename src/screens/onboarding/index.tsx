@@ -21,6 +21,7 @@ import {
 import {
   clampSlideIndex,
   getPrimaryActionLabel,
+  getConfiguredStartRoute,
   getSlideIndexFromOffset,
   hasCompletedOnboarding,
   persistOnboardingCompletion,
@@ -37,9 +38,9 @@ export default function OnboardingScreen() {
   useEffect(() => {
     let active = true;
     hasCompletedOnboarding(AsyncStorage)
-      .then((completed) => {
+      .then(async (completed) => {
         if (active && completed) {
-          router.replace("/dashboard");
+          router.replace(await getConfiguredStartRoute(AsyncStorage));
         }
       })
       .catch(() => {
@@ -67,7 +68,7 @@ export default function OnboardingScreen() {
     if (isFinishing) return;
     setIsFinishing(true);
     await persistOnboardingCompletion(AsyncStorage);
-    router.replace("/dashboard");
+    router.replace(await getConfiguredStartRoute(AsyncStorage));
   }, [isFinishing]);
 
   const handleScrollEnd = useCallback(
@@ -88,8 +89,8 @@ export default function OnboardingScreen() {
   if (!storageChecked) return null;
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <StatusBar style="dark" />
+    <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }}>
+      <StatusBar style={theme.dark ? "light" : "dark"} />
       <View className="flex-1">
         <ScrollView
           ref={scrollRef}

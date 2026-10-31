@@ -1,4 +1,5 @@
 import { ONBOARDING_ACTIONS, STORAGE_KEYS } from "../../constants/app";
+import { DEFAULT_VIEW_ROUTES, parseAppSettings } from "@/settings/app-settings";
 
 export interface OnboardingStorage {
   getItem(key: string): Promise<string | null>;
@@ -22,6 +23,17 @@ export async function persistOnboardingCompletion(
     await storage.setItem(STORAGE_KEYS.onboardingComplete, "true");
   } catch {
     // Onboarding should still finish if local persistence is unavailable.
+  }
+}
+
+export async function getConfiguredStartRoute(
+  storage: Pick<OnboardingStorage, "getItem">,
+): Promise<(typeof DEFAULT_VIEW_ROUTES)[keyof typeof DEFAULT_VIEW_ROUTES]> {
+  try {
+    const value = await storage.getItem(STORAGE_KEYS.appSettings);
+    return DEFAULT_VIEW_ROUTES[parseAppSettings(value).defaultView];
+  } catch {
+    return DEFAULT_VIEW_ROUTES.dashboard;
   }
 }
 

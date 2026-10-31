@@ -3,6 +3,7 @@ import type { OnboardingStorage } from "../onboarding.logic";
 import {
   clampSlideIndex,
   getPrimaryActionLabel,
+  getConfiguredStartRoute,
   getSlideIndexFromOffset,
   hasCompletedOnboarding,
   persistOnboardingCompletion,
@@ -21,6 +22,11 @@ function createStorage(initialValue: string | null = null) {
 }
 
 describe("onboarding persistence", () => {
+  it("routes to the saved default view after onboarding", async () => {
+    const { storage } = createStorage(JSON.stringify({ defaultView: "notes" }));
+    await expect(getConfiguredStartRoute(storage)).resolves.toBe("/notes");
+  });
+
   it("reports onboarding as complete when the saved value is true", async () => {
     const { storage } = createStorage("true");
 

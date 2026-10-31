@@ -1,57 +1,267 @@
-import { StatusBar } from "expo-status-bar";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { Card, Text, useTheme } from "react-native-paper";
+import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Text,
+  useTheme,
+} from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { DASHBOARD_COPY, DASHBOARD_SUMMARY } from "@/constants/dashboard";
+import { DASHBOARD_COPY, DASHBOARD_FEATURES } from "@/constants/dashboard";
+import { getDataLayer, type LinkRecord, type Note, type Todo } from "@/data";
+import {
+  createRecentItems,
+  formatUpdatedAt,
+  getDashboardCounts,
+  getWelcomeMessage,
+} from "./dashboard.logic";
+
+type DashboardData = {
+  todos: Todo[];
+  notes: Note[];
+  links: LinkRecord[];
+};
+
+const EMPTY_DATA: DashboardData = { todos: [], notes: [], links: [] };
+const RECENT_ITEM_LIMIT = 4;
 
 export default function DashboardScreen() {
   const theme = useTheme();
+  const router = useRouter();
+  const [data, setData] = useState<DashboardData>(EMPTY_DATA);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [showAllRecent, setShowAllRecent] = useState(false);
+
+  const loadDashboard = useCallback(async (isCurrent: () => boolean = () => true) => {
+    setLoading(true);
+    try {
+      const repositories = await getDataLayer();
+      const [todos, notes, links] = await Promise.all([
+        repositories.todos.list(),
+        repositories.notes.list(),
+        repositories.links.list(),
+      ]);
+      if (isCurrent()) {
+        setData({ todos, notes, links });
+        setError("");
+      }
+    } catch {
+      if (isCurrent()) setError("Your dashboard could not be loaded.");
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+      void Promise.resolve().then(() => loadDashboard(() => isActive));
+      return () => {
+        isActive = false;
+      };
+    }, [loadDashboard]),
+  );
+
+  const counts = useMemo(() => getDashboardCounts(data), [data]);
+  const recentItems = useMemo(() => createRecentItems(data), [data]);
+  const displayedItems = showAllRecent
+    ? recentItems
+    : recentItems.slice(0, RECENT_ITEM_LIMIT);
+
+  const navigateTo = (route: (typeof DASHBOARD_FEATURES)[number]["route"]) => {
+    router.navigate(route);
+  };
+
+  const renderRecentItem = (item: (typeof recentItems)[number], index: number) => (
+    <Card
+      key={`${item.type}:${item.id}`}
+      mode="contained"
+      onPress={() => navigateTo(item.route)}
+      style={{
+        backgroundColor: theme.colors.surface,
+        borderRadius: 6,
+        marginBottom: 2,
+      }}
+    >
+      <Card.Content
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 8,
+          paddingVertical: 10,
+          borderBottomWidth: index === displayedItems.length - 1 ? 0 : 1,
+          borderBottomColor: theme.colors.outlineVariant,
+        }}
+      >
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            marginRight: 10,
+            borderRadius: 10,
+            backgroundColor: item.background,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <MaterialCommunityIcons
+            name={item.icon as React.ComponentProps<typeof MaterialCommunityIcons>["name"]}
+            size={20}
+            color={item.color}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text
+            variant="titleSmall"
+            numberOfLines={1}
+            style={{ color: theme.colors.onSurface, fontFamily: "Inter_600SemiBold" }}
+          >
+            {item.title}
+          </Text>
+          <Text
+            variant="bodySmall"
+            numberOfLines={1}
+            style={{ marginTop: 2, color: item.type === "link" ? APP_COLORS.primary : theme.colors.onSurfaceVariant }}
+          >
+            {item.subtitle}
+          </Text>
+          <Text variant="labelSmall" style={{ marginTop: 2, color: theme.colors.onSurfaceVariant }}>
+            {formatUpdatedAt(item.updatedAt)}
+          </Text>
+        </View>
+        <View
+          style={{
+            marginLeft: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 6,
+            backgroundColor: item.background,
+          }}
+        >
+          <Text variant="labelSmall" style={{ color: item.color }}>
+            {item.type === "todo" ? "Todo" : item.type === "note" ? "Notes" : "Link"}
+          </Text>
+        </View>
+      </Card.Content>
+    </Card>
+  );
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24 }}>
-        <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-          {DASHBOARD_COPY.eyebrow}
-        </Text>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text
           variant="headlineSmall"
-          style={{ marginTop: 4, color: theme.colors.onSurface }}
+          style={{ color: theme.colors.onSurface, fontFamily: "Inter_700Bold" }}
         >
+          {getWelcomeMessage()}
+        </Text>
+        <Text variant="bodySmall" style={{ marginTop: 4, color: theme.colors.onSurfaceVariant }}>
           {DASHBOARD_COPY.title}
         </Text>
-        <Text
-          variant="bodyMedium"
-          style={{ marginTop: 8, color: theme.colors.onSurfaceVariant }}
-        >
-          {DASHBOARD_COPY.description}
-        </Text>
 
-        <View className="mt-8 flex-row gap-3">
-          {DASHBOARD_SUMMARY.map((item) => (
-            <Card
-              key={item.label}
-              mode="contained"
-              style={{ flex: 1, backgroundColor: item.background }}
+        <Card
+          mode="contained"
+          style={{ marginTop: 18, backgroundColor: theme.colors.surface, borderRadius: 10 }}
+        >
+          <Card.Content style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12 }}>
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                marginRight: 12,
+                borderRadius: 10,
+                backgroundColor: APP_COLORS.primaryLight,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <Card.Content>
-                <Text
-                  variant="headlineSmall"
-                  style={{ color: item.color, fontFamily: "Inter_700Bold" }}
-                >
-                  {item.count}
+              <MaterialCommunityIcons name="google-drive" size={24} color="#4285F4" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall" style={{ fontFamily: "Inter_600SemiBold" }}>
+                {DASHBOARD_COPY.driveTitle}
+              </Text>
+              <Text variant="bodySmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
+                {DASHBOARD_COPY.driveDescription}
+              </Text>
+            </View>
+            <View style={{ alignItems: "flex-end", marginLeft: 8 }}>
+              <Text variant="labelSmall" style={{ color: APP_COLORS.textSecondary }}>
+                {DASHBOARD_COPY.driveStatus}
+              </Text>
+              <Text variant="labelSmall" style={{ marginTop: 2, color: APP_COLORS.textPlaceholder }}>
+                Google Drive
+              </Text>
+            </View>
+          </Card.Content>
+        </Card>
+
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+          {DASHBOARD_FEATURES.map((feature) => (
+            <Card
+              key={feature.type}
+              mode="contained"
+              onPress={() => navigateTo(feature.route)}
+              style={{ flex: 1, borderRadius: 10, backgroundColor: feature.background }}
+            >
+              <Card.Content style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
+                <Text variant="headlineSmall" style={{ color: feature.color, fontFamily: "Inter_700Bold" }}>
+                  {loading ? "—" : counts[feature.type]}
                 </Text>
-                <Text
-                  variant="labelMedium"
-                  style={{ marginTop: 4, color: APP_COLORS.textOnFeature }}
-                >
-                  {item.label}
+                <Text variant="labelMedium" style={{ marginTop: 2, color: APP_COLORS.textOnFeature }}>
+                  {feature.label}
                 </Text>
               </Card.Content>
             </Card>
           ))}
         </View>
+
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24, marginBottom: 8 }}>
+          <Text variant="titleMedium" style={{ fontFamily: "Inter_600SemiBold", color: theme.colors.onSurface }}>
+            {DASHBOARD_COPY.recentTitle}
+          </Text>
+          {recentItems.length > RECENT_ITEM_LIMIT ? (
+            <Button compact mode="text" onPress={() => setShowAllRecent((value) => !value)}>
+              {showAllRecent ? DASHBOARD_COPY.seeLess : DASHBOARD_COPY.seeAll}
+            </Button>
+          ) : null}
+        </View>
+
+        {loading ? (
+          <View style={{ paddingVertical: 32, alignItems: "center" }}>
+            <ActivityIndicator animating color={APP_COLORS.primary} />
+          </View>
+        ) : error ? (
+          <View style={{ alignItems: "center", paddingVertical: 20 }}>
+            <Text variant="bodyMedium" style={{ color: theme.colors.error, textAlign: "center" }}>
+              {error}
+            </Text>
+            <Button onPress={() => void loadDashboard()}>
+              Try again
+            </Button>
+          </View>
+        ) : recentItems.length ? (
+          <View>{displayedItems.map(renderRecentItem)}</View>
+        ) : (
+          <Card mode="contained" style={{ backgroundColor: theme.colors.surface, borderRadius: 8 }}>
+            <Card.Content style={{ paddingVertical: 18, alignItems: "center" }}>
+              <MaterialCommunityIcons name="history" size={28} color={APP_COLORS.textPlaceholder} />
+              <Text variant="bodyMedium" style={{ marginTop: 8, color: theme.colors.onSurfaceVariant, textAlign: "center" }}>
+                Your recent todos, notes and links will appear here.
+              </Text>
+            </Card.Content>
+          </Card>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

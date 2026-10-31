@@ -1,6 +1,3 @@
-import { FEATURE_PLACEHOLDERS } from "@/constants/featurePlaceholders";
-import FeaturePlaceholderScreen from "@/screens/shared/FeaturePlaceholderScreen";
+import TodosScreen from "@/screens/todos";
 
-export default function TodosScreen() {
-  return <FeaturePlaceholderScreen feature={FEATURE_PLACEHOLDERS.todos} />;
-}
+export default TodosScreen;

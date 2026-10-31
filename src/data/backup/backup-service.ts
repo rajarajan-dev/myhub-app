@@ -83,8 +83,14 @@ export async function replaceDataFromBackup(backup: MyHubBackup): Promise<void> 
   });
 }
 
-export async function mergeDataFromBackup(backup: MyHubBackup): Promise<void> {
+export type BackupMergeConflictPolicy = "preferIncoming" | "preferExisting";
+
+export async function mergeDataFromBackup(
+  backup: MyHubBackup,
+  conflictPolicy: BackupMergeConflictPolicy = "preferIncoming",
+): Promise<void> {
   const safeBackup = migrateBackupToCurrentSchema(parseBackup(JSON.stringify(backup)));
+  const updateCondition = conflictPolicy === "preferIncoming" ? ">=" : ">";
 
   const database = await getDatabase();
   await database.withExclusiveTransactionAsync(async (transaction) => {
@@ -95,7 +101,7 @@ export async function mergeDataFromBackup(backup: MyHubBackup): Promise<void> {
          ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, due_date=excluded.due_date,
            due_time=excluded.due_time, priority=excluded.priority, is_completed=excluded.is_completed, is_today=excluded.is_today,
            is_important=excluded.is_important, created_at=excluded.created_at, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
-         WHERE excluded.updated_at >= todos.updated_at`,
+         WHERE excluded.updated_at ${updateCondition} todos.updated_at`,
         todo.id, todo.title, todo.description, todo.dueDate, todo.dueTime, todo.priority,
         todo.isCompleted ? 1 : 0, todo.isToday ? 1 : 0, todo.isImportant ? 1 : 0,
         todo.createdAt, todo.updatedAt, todo.deletedAt,
@@ -107,7 +113,7 @@ export async function mergeDataFromBackup(backup: MyHubBackup): Promise<void> {
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET title=excluded.title, content=excluded.content, is_pinned=excluded.is_pinned,
            created_at=excluded.created_at, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
-         WHERE excluded.updated_at >= notes.updated_at`,
+         WHERE excluded.updated_at ${updateCondition} notes.updated_at`,
         note.id, note.title, note.content, note.isPinned ? 1 : 0, note.createdAt, note.updatedAt, note.deletedAt,
       );
     }
@@ -117,7 +123,7 @@ export async function mergeDataFromBackup(backup: MyHubBackup): Promise<void> {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET title=excluded.title, url=excluded.url, description=excluded.description,
            is_favorite=excluded.is_favorite, created_at=excluded.created_at, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
-         WHERE excluded.updated_at >= links.updated_at`,
+         WHERE excluded.updated_at ${updateCondition} links.updated_at`,
         link.id, link.title, link.url, link.description, link.isFavorite ? 1 : 0, link.createdAt, link.updatedAt, link.deletedAt,
       );
     }

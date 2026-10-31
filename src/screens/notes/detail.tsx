@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Button, Dialog, IconButton, Snackbar, Text, useTheme } from "react-native-paper";
+import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
 import { getDataLayer, type Note } from "@/data";
@@ -71,7 +72,18 @@ export default function NoteDetailScreen() {
               {copy.updatedPrefix} {formatUpdatedAt(note.updatedAt, settings.dateFormat, settings.language)}
             </Text>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
-              <Text variant="bodyLarge" style={{ color: theme.colors.onSurface, lineHeight: 24 }}>{note.content || copy.noContent}</Text>
+              {note.content.trim() ? (
+                <EnrichedMarkdownText
+                  markdown={note.content}
+                  markdownStyle={{
+                    paragraph: { color: theme.colors.onSurface, fontSize: 16, lineHeight: 24 },
+                    h1: { color: theme.colors.onSurface, fontSize: 26, fontWeight: "700" },
+                    h2: { color: theme.colors.onSurface, fontSize: 22, fontWeight: "600" },
+                    h3: { color: theme.colors.onSurface, fontSize: 19, fontWeight: "600" },
+                    link: { color: theme.colors.primary },
+                  }}
+                />
+              ) : <Text variant="bodyLarge" style={{ color: theme.colors.onSurface, lineHeight: 24 }}>{copy.noContent}</Text>}
             </ScrollView>
           </View>
         ) : (

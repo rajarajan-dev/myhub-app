@@ -55,4 +55,12 @@ describe("backup restore database transaction", () => {
     expect(mockTransaction.runAsync.mock.calls[0]?.[0]).toContain("WHERE excluded.updated_at >= todos.updated_at");
     expect(mockTransaction.runAsync.mock.calls[1]?.[0]).toContain("WHERE excluded.updated_at >= links.updated_at");
   });
+
+  it("preserves local records when timestamps tie during a Drive merge", async () => {
+    await mergeDataFromBackup(validBackup, "preferExisting");
+
+    expect(mockTransaction.execAsync).not.toHaveBeenCalled();
+    expect(mockTransaction.runAsync.mock.calls[0]?.[0]).toContain("WHERE excluded.updated_at > todos.updated_at");
+    expect(mockTransaction.runAsync.mock.calls[1]?.[0]).toContain("WHERE excluded.updated_at > links.updated_at");
+  });
 });

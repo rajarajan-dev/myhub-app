@@ -50,6 +50,13 @@ describe("Notes screen logic", () => {
     expect(filterNotes(notes, "all", "WIDGET")).toEqual([notes[0]]);
   });
 
+  it("searches formatted Markdown using its readable text", () => {
+    const note = makeNote({ content: "## **Roadmap**\n\n- Ship *dark mode*\n- [Design](https://example.com)" });
+
+    expect(filterNotes([note], "all", "dark mode")).toEqual([note]);
+    expect(filterNotes([note], "all", "https://example.com")).toEqual([]);
+  });
+
   it("sorts recent notes by update timestamp newest first", () => {
     const older = makeNote({ id: "older", updatedAt: "2026-10-29T09:00:00.000Z" });
     const newer = makeNote({ id: "newer", updatedAt: "2026-10-31T09:00:00.000Z" });
@@ -85,5 +92,6 @@ describe("Notes screen logic", () => {
 
   it("creates a readable preview without changing the stored content", () => {
     expect(getNotePreview("  one\n\n two  ")).toBe("one two");
+    expect(getNotePreview("## **Ideas**\n\n- One\n- [Two](https://example.com)")).toBe("Ideas One Two");
   });
 });

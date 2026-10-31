@@ -1,9 +1,10 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Button, IconButton, Portal, Snackbar, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { EnrichedMarkdownTextInput, type EnrichedMarkdownTextInputInstance, type StyleState } from "react-native-enriched-markdown";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
 import { getDataLayer, type Note } from "@/data";
@@ -25,6 +26,8 @@ export default function NoteFormScreen() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [message, setMessage] = useState("");
+  const editorRef = useRef<EnrichedMarkdownTextInputInstance>(null);
+  const [formatState, setFormatState] = useState<StyleState | null>(null);
 
   useEffect(() => {
     if (!noteId) return;
@@ -56,7 +59,8 @@ export default function NoteFormScreen() {
     if (noteId && !editingNote) return;
     setSaving(true);
     try {
-      await saveNote((await getDataLayer()).notes, form, editingNote);
+      const content = await editorRef.current?.getMarkdown() ?? form.content;
+      await saveNote((await getDataLayer()).notes, { ...form, content }, editingNote);
       close();
     } catch (error) {
       setMessage(error instanceof DataValidationError ? copy.invalidTitle : copy.saveError);
@@ -76,7 +80,33 @@ export default function NoteFormScreen() {
           {loading ? <View style={{ flex: 1 }} /> : (
             <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
               <TextInput mode="outlined" placeholder={copy.titleLabel} value={form.title} onChangeText={(title) => setForm((current) => ({ ...current, title }))} autoCapitalize="sentences" returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} style={{ marginTop: 8, marginBottom: 12, backgroundColor: theme.colors.surface }} accessibilityLabel={copy.titleLabel} />
-              <TextInput mode="outlined" placeholder={copy.contentLabel} value={form.content} onChangeText={(content) => setForm((current) => ({ ...current, content }))} multiline numberOfLines={8} textAlignVertical="top" submitBehavior="newline" style={{ minHeight: 220, marginBottom: 8, backgroundColor: theme.colors.surface }} accessibilityLabel={copy.contentLabel} />
+              <View style={{ marginBottom: 12, borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8, backgroundColor: theme.colors.surface, overflow: "hidden" }}>
+                <View accessibilityRole="toolbar" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: theme.colors.outlineVariant, paddingHorizontal: 4 }}>
+                  <IconButton icon="format-bold" size={19} accessibilityLabel={copy.bold} iconColor={formatState?.bold.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleBold()} />
+                  <IconButton icon="format-italic" size={19} accessibilityLabel={copy.italic} iconColor={formatState?.italic.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleItalic()} />
+                  <IconButton icon="format-underline" size={19} accessibilityLabel={copy.underline} iconColor={formatState?.underline.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleUnderline()} />
+                  <View style={{ width: 1, height: 24, backgroundColor: theme.colors.outlineVariant, marginHorizontal: 4 }} />
+                  <IconButton icon="format-list-bulleted" size={19} accessibilityLabel={copy.bulletList} iconColor={formatState?.unorderedList.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleUnorderedList()} />
+                  <IconButton icon="format-list-numbered" size={19} accessibilityLabel={copy.numberedList} iconColor={formatState?.orderedList.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleOrderedList()} />
+                  <View style={{ width: 1, height: 24, backgroundColor: theme.colors.outlineVariant, marginHorizontal: 4 }} />
+                  <IconButton icon="format-header-2" size={19} accessibilityLabel={copy.heading} iconColor={formatState?.heading.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleHeading(2)} />
+                </View>
+                <EnrichedMarkdownTextInput
+                  ref={editorRef}
+                  defaultValue={form.content}
+                  onChangeMarkdown={(content) => setForm((current) => ({ ...current, content }))}
+                  onChangeState={setFormatState}
+                  placeholder={copy.contentLabel}
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  autoCapitalize="sentences"
+                  markdownShortcuts={{ heading: true, unorderedList: true, orderedList: true }}
+                  cursorColor={theme.colors.primary}
+                  selectionColor={theme.colors.primary}
+                  markdownStyle={{ strong: { color: theme.colors.onSurface }, em: { color: theme.colors.onSurface }, h1: { color: theme.colors.onSurface }, h2: { color: theme.colors.onSurface }, h3: { color: theme.colors.onSurface }, link: { color: theme.colors.primary } }}
+                  style={{ minHeight: 220, paddingHorizontal: 14, paddingVertical: 12, color: theme.colors.onSurface, fontSize: 14, lineHeight: 22 }}
+                  accessibilityLabel={copy.contentLabel}
+                />
+              </View>
               <View style={{ minHeight: 48, marginVertical: 6, flexDirection: "row", alignItems: "center" }}>
                 <MaterialCommunityIcons name="star-outline" size={20} color={theme.colors.onSurface} />
                 <Text style={{ flex: 1, marginLeft: 12, color: theme.colors.onSurface }}>{copy.pin}</Text>

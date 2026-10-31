@@ -34,7 +34,7 @@ export function filterNotes(
   const filtered = notes.filter((note) => {
     if (filter === "pinned" && !note.isPinned) return false;
     if (!query) return true;
-    return `${note.title} ${note.content}`.toLocaleLowerCase().includes(query);
+    return `${note.title} ${getPlainTextFromMarkdown(note.content)}`.toLocaleLowerCase().includes(query);
   });
 
   if (filter === "recent") {
@@ -74,5 +74,18 @@ export async function deleteNote(
 }
 
 export function getNotePreview(content: string): string {
-  return content.trim().replace(/\s+/g, " ");
+  return getPlainTextFromMarkdown(content).replace(/\s+/g, " ").trim();
+}
+
+export function getPlainTextFromMarkdown(content: string): string {
+  return content
+    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[^\n]*\n?|```/g, ""))
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*\d+[.)]\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/(`{1,3}|\*\*|__|~~|\*|_)/g, "")
+    .replace(/\\([\\`*_{}\[\]()#+.!>-])/g, "$1");
 }

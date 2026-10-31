@@ -6,7 +6,7 @@ import { Button, Card, Dialog, Divider, IconButton, List, Snackbar, Text, useThe
 import { SafeAreaView } from "react-native-safe-area-context";
 import { downloadDriveBackup, listDriveBackups, uploadDriveBackup, type DriveBackupFile } from "@/backup/google-drive";
 import { connectGoogleAccount, disconnectGoogleAccount, getGoogleAccessToken, getGoogleAuthSetupMessage, type ConnectedGoogleAccount } from "@/backup/google-auth";
-import { replaceWithBackup } from "@/backup/local-backups";
+import { mergeBackup, replaceWithBackup } from "@/backup/local-backups";
 import { DATA_METADATA_KEYS } from "@/constants/app";
 import { getBackupCounts, parseBackup, serializeBackup, type MyHubBackup } from "@/data/backup/backup-format";
 import { createBackupSnapshot, getDataLayer, readDataRevision } from "@/data";
@@ -127,27 +127,28 @@ export default function GoogleDriveScreen() {
     }
   };
 
-  const restore = async () => {
+  const restore = async (mode: "merge" | "replace") => {
     if (!preview) return;
     const restoredFile = preview.file;
+    const restoredBackup = preview.backup;
     setWorking(true);
     try {
-      await replaceWithBackup(preview.backup);
+      if (mode === "merge") await mergeBackup(restoredBackup, "preferExisting");
+      else await replaceWithBackup(restoredBackup);
     } catch (error) {
       notify(getReadableError(error, copy.error));
       setWorking(false);
       return;
     }
 
-    // The database replacement has committed. Status bookkeeping is best
-    // effort so a metadata read/write failure cannot misreport a successful
-    // restore as a failed operation.
+    // The database operation has committed. Status bookkeeping is best effort
+    // so metadata failures cannot misreport a successful restore.
     const revision = await readDataRevision().catch(() => null);
     const data = await getDataLayer().catch(() => null);
-    if (revision !== null && data) {
+    if (mode === "replace" && revision !== null && data) {
       const last = {
         fileId: restoredFile.id,
-        date: restoredFile.modifiedTime || preview.backup.exportedAt,
+        date: restoredFile.modifiedTime || restoredBackup.exportedAt,
         dataRevision: revision,
       };
       try {
@@ -156,12 +157,12 @@ export default function GoogleDriveScreen() {
       } catch {
         setLastBackup(null);
       }
-    } else {
+    } else if (mode === "replace") {
       setLastBackup(null);
     }
     setLocalRevision(revision);
     setPreview(null);
-    notify(copy.restoreSuccess);
+    notify(mode === "merge" ? copy.mergeRestoreSuccess : copy.replaceRestoreSuccess);
     setWorking(false);
   };
 
@@ -253,10 +254,13 @@ export default function GoogleDriveScreen() {
         <Dialog.Content>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{copy.restoreBody}</Text>
           {preview ? <Text variant="labelLarge" style={{ marginTop: 14 }}>{copy.counts(preview.backup.data.todos.length, preview.backup.data.notes.length, preview.backup.data.links.length)}</Text> : null}
+          <View style={{ marginTop: 16, gap: 8 }}>
+            <Button mode="contained" onPress={() => void restore("merge")} disabled={working}>{copy.mergeRestore}</Button>
+            <Button mode="outlined" buttonColor={theme.colors.surface} textColor={theme.colors.error} onPress={() => void restore("replace")} disabled={working}>{copy.replaceRestore}</Button>
+          </View>
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={() => setPreview(null)} disabled={working}>{copy.cancel}</Button>
-          <Button onPress={restore} disabled={working} textColor={theme.colors.error}>{copy.confirmRestore}</Button>
         </Dialog.Actions>
       </Dialog>
       <Snackbar visible={messageVisible} onDismiss={() => setMessageVisible(false)}>{message}</Snackbar>

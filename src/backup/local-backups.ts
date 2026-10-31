@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { createBackupSnapshot, mergeDataFromBackup, replaceDataFromBackup } from "@/data/backup/backup-service";
+import { createBackupSnapshot, mergeDataFromBackup, replaceDataFromBackup, type BackupMergeConflictPolicy } from "@/data/backup/backup-service";
 import { getBackupCounts, MAX_BACKUP_BYTES, parseBackup, serializeBackup, type MyHubBackup } from "@/data/backup/backup-format";
 
 export const MAX_RECOVERY_COPIES = 5;
@@ -58,8 +58,11 @@ export async function replaceWithBackup(backup: MyHubBackup): Promise<ReturnType
   return getBackupCounts(backup);
 }
 
-export async function mergeBackup(backup: MyHubBackup): Promise<ReturnType<typeof getBackupCounts>> {
+export async function mergeBackup(
+  backup: MyHubBackup,
+  conflictPolicy?: BackupMergeConflictPolicy,
+): Promise<ReturnType<typeof getBackupCounts>> {
   await createPreRestoreRecoveryCopy();
-  await mergeDataFromBackup(backup);
+  await mergeDataFromBackup(backup, conflictPolicy);
   return getBackupCounts(backup);
 }

@@ -2,7 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
-import { ActivityIndicator, Button, FAB, IconButton, Menu, SegmentedButtons, Snackbar, Text, TextInput, useTheme } from "react-native-paper";
+import { ActivityIndicator, Button, Card, FAB, IconButton, Menu, SegmentedButtons, Snackbar, Text, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
 import { getDataLayer, type Todo } from "@/data";
@@ -68,41 +68,55 @@ export default function TodosScreen() {
     const detail = getTodoDescription(item, getLocalDateString(new Date()), settings.dateFormat, settings.language);
     const indicatorColor = overdue ? APP_COLORS.overdue : item.priority === "high" ? APP_COLORS.highPriority : item.priority === "medium" ? APP_COLORS.warning : APP_COLORS.success;
     return (
-      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 56, borderBottomWidth: 1, borderBottomColor: theme.colors.outlineVariant }}>
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: item.isCompleted }}
-          accessibilityLabel={item.isCompleted ? copy.markIncomplete : copy.markComplete}
-          onPress={() => void handleToggleCompleted(item)}
-          hitSlop={6}
-          style={{ width: 38, alignItems: "flex-start", justifyContent: "center" }}
-        >
-          <MaterialCommunityIcons name={item.isCompleted ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"} size={22} color={item.isCompleted ? APP_COLORS.primary : APP_COLORS.textPlaceholder} />
-        </Pressable>
-        <Pressable onPress={() => openDetail(item)} style={{ flex: 1, paddingVertical: 9 }} accessibilityRole="button" accessibilityLabel={`${item.title}, ${detail}`}>
-          <Text numberOfLines={1} style={{ fontFamily: "Inter_500Medium", color: theme.colors.onSurface, textDecorationLine: item.isCompleted ? "line-through" : "none" }}>
-            {item.title}
-          </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
-            <MaterialCommunityIcons name="circle" size={6} color={indicatorColor} />
-            <Text numberOfLines={1} variant="bodySmall" style={{ color: overdue ? APP_COLORS.overdue : theme.colors.onSurfaceVariant }}>{detail}</Text>
-          </View>
-        </Pressable>
-        <IconButton
-          icon={item.isImportant ? "star" : "star-outline"}
-          iconColor={item.isImportant ? APP_COLORS.warning : APP_COLORS.disabled}
-          size={20}
-          accessibilityLabel={item.isImportant ? copy.removeImportance : copy.markImportant}
-          onPress={() => void handleToggleImportant(item)}
-        />
-      </View>
+      <Card
+        mode="contained"
+        onPress={() => openDetail(item)}
+        style={{ marginBottom: 10, backgroundColor: theme.colors.surface, borderRadius: 6 }}
+      >
+        <Card.Content style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12 }}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: item.isCompleted }}
+            accessibilityLabel={item.isCompleted ? copy.markIncomplete : copy.markComplete}
+            onPress={() => void handleToggleCompleted(item)}
+            hitSlop={6}
+            style={{ width: 42, height: 42, marginRight: 12, borderRadius: 10, backgroundColor: APP_COLORS.primaryLight, alignItems: "center", justifyContent: "center" }}
+          >
+            <MaterialCommunityIcons name={item.isCompleted ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"} size={22} color={item.isCompleted ? APP_COLORS.primary : APP_COLORS.textPlaceholder} />
+          </Pressable>
+          <Pressable
+            onPress={() => openDetail(item)}
+            style={{ flex: 1 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title}, ${item.description || copy.noContent}, ${detail}, ${copy[item.priority]}`}
+          >
+            <Text variant="titleSmall" numberOfLines={1} style={{ fontFamily: "Inter_600SemiBold", textDecorationLine: item.isCompleted ? "line-through" : "none" }}>
+              {item.title}
+            </Text>
+            <Text numberOfLines={1} variant="bodySmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>
+              {item.description || copy.noContent}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
+              <MaterialCommunityIcons name="circle" size={6} color={indicatorColor} />
+              <Text numberOfLines={1} variant="labelSmall" style={{ color: overdue ? APP_COLORS.overdue : theme.colors.onSurfaceVariant }}>{detail}</Text>
+            </View>
+          </Pressable>
+          <IconButton
+            icon={item.isImportant ? "star" : "star-outline"}
+            iconColor={item.isImportant ? APP_COLORS.warning : APP_COLORS.textPlaceholder}
+            size={20}
+            accessibilityLabel={item.isImportant ? copy.removeImportance : copy.markImportant}
+            onPress={() => void handleToggleImportant(item)}
+          />
+        </Card.Content>
+      </Card>
     );
   };
 
   return (
     <SafeAreaView className="flex-1 bg-background" style={{ backgroundColor: theme.colors.background }} edges={["top", "left", "right"]}>
-      <View style={{ flex: 1, paddingHorizontal: 22, paddingTop: 8 }}>
-        <View style={{ minHeight: 42, flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 }}>
+        <View style={{ minHeight: 42, flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
           <Text variant="headlineSmall" style={{ flex: 1, fontFamily: "Inter_700Bold", color: theme.colors.onSurface }}>{copy.title}</Text>
           <IconButton icon={searchVisible ? "close" : "magnify"} size={21} accessibilityLabel={copy.search} onPress={() => { setSearchVisible((visible) => !visible); setSearch(""); }} />
           <Menu
@@ -134,7 +148,7 @@ export default function TodosScreen() {
             { value: "upcoming", label: copy.upcoming, labelStyle: { fontSize: 11, letterSpacing: -0.2 } },
             { value: "completed", label: copy.completed, labelStyle: { fontSize: 10, letterSpacing: -0.3 } },
           ]}
-          style={{ marginBottom: 8 }}
+          style={{ marginBottom: 16 }}
         />
 
         {loading ? (

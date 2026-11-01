@@ -6,7 +6,9 @@ import { StatusBar } from "expo-status-bar";
 import { Button, Dialog, IconButton, Snackbar, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type Todo, type TodoPriority } from "@/data";
+import { DIALOG_SURFACE_STYLE } from "@/theme/paper";
+import { getDataLayer, type ItemGroup, type Todo, type TodoPriority } from "@/data";
+import { GroupNameLabel } from "@/screens/shared/GroupNameLabel";
 import { getTodosCopy } from "@/localization/screens/todos";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { formatAppDate } from "@/settings/app-settings";
@@ -31,13 +33,17 @@ export default function TodoDetailScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
   const todoId = Array.isArray(params.id) ? params.id[0] : params.id;
   const [todo, setTodo] = useState<Todo | null>(null);
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [message, setMessage] = useState("");
 
   const loadTodo = useCallback(async () => {
     try {
-      setTodo(todoId ? await (await getDataLayer()).todos.getById(todoId) : null);
+      const data = await getDataLayer();
+      const [item, itemGroups] = await Promise.all([todoId ? data.todos.getById(todoId) : null, data.groups.list("todo")]);
+      setTodo(item);
+      setGroups(itemGroups);
     } catch {
       setMessage(copy.loadError);
       setTodo(null);
@@ -130,6 +136,7 @@ export default function TodoDetailScreen() {
                 </View>
               ) : null}
             </View>
+            <GroupNameLabel groupId={todo.groupId} groups={groups} />
 
             <Text variant="bodyLarge" style={{ color: theme.colors.onSurface, lineHeight: 23 }}>{todo.description || copy.noContent}</Text>
 
@@ -151,7 +158,7 @@ export default function TodoDetailScreen() {
           </View>
         )}
 
-        <Dialog visible={deleteVisible} onDismiss={() => setDeleteVisible(false)} style={{ borderRadius: 12 }}>
+        <Dialog visible={deleteVisible} onDismiss={() => setDeleteVisible(false)} style={DIALOG_SURFACE_STYLE}>
           <Dialog.Title>{copy.deleteConfirmTitle}</Dialog.Title>
           <Dialog.Content><Text variant="bodyMedium">{copy.deleteConfirmation}</Text></Dialog.Content>
           <Dialog.Actions>

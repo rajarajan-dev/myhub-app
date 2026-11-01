@@ -14,7 +14,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS, DATA_METADATA_KEYS } from "@/constants/app";
 import { DASHBOARD_FEATURES } from "@/constants/dashboard";
-import { getDataLayer, type LinkRecord, type Note, type Todo } from "@/data";
+import { getDataLayer, type ItemGroup, type LinkRecord, type Note, type Todo } from "@/data";
+import { GroupNameLabel } from "@/screens/shared/GroupNameLabel";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { getDashboardCopy } from "@/localization/screens/dashboard";
 import {
@@ -29,9 +30,10 @@ type DashboardData = {
   todos: Todo[];
   notes: Note[];
   links: LinkRecord[];
+  groups: ItemGroup[];
 };
 
-const EMPTY_DATA: DashboardData = { todos: [], notes: [], links: [] };
+const EMPTY_DATA: DashboardData = { todos: [], notes: [], links: [], groups: [] };
 const RECENT_ITEM_LIMIT = 4;
 
 export default function DashboardScreen() {
@@ -50,15 +52,18 @@ export default function DashboardScreen() {
     setLoading(true);
     try {
       const repositories = await getDataLayer();
-      const [todos, notes, links, savedAccount] = await Promise.all([
+      const [todos, notes, links, todoGroups, noteGroups, linkGroups, savedAccount] = await Promise.all([
         repositories.todos.list(),
         repositories.notes.list(),
         repositories.links.list(),
+        repositories.groups.list("todo"),
+        repositories.groups.list("note"),
+        repositories.groups.list("link"),
         repositories.metadata.get(DATA_METADATA_KEYS.googleDriveAccount),
       ]);
       if (isCurrent()) {
         const googleAccount = parseGoogleDriveProfile(savedAccount);
-        setData({ todos, notes, links });
+        setData({ todos, notes, links, groups: [...todoGroups, ...noteGroups, ...linkGroups] });
         setGoogleDisplayName(googleAccount?.name ?? null);
         setGoogleDriveConnected(googleAccount !== null);
         setError("");
@@ -149,6 +154,7 @@ export default function DashboardScreen() {
           <Text variant="labelSmall" style={{ marginTop: 2, color: theme.colors.onSurfaceVariant }}>
             {formatUpdatedAt(item.updatedAt, new Date(), settings.language)}
           </Text>
+          <GroupNameLabel groupId={item.groupId} groups={data.groups} />
         </View>
         <View
           style={{

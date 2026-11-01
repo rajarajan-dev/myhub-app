@@ -25,6 +25,7 @@ function makeTodo(overrides: Partial<Todo> = {}): Todo {
     isCompleted: false,
     isToday: true,
     isImportant: false,
+    groupId: null,
     createdAt: "2026-10-30T09:00:00.000Z",
     updatedAt: "2026-10-30T09:00:00.000Z",
     deletedAt: null,
@@ -50,6 +51,7 @@ describe("Todos screen logic", () => {
       priority: "medium",
       isToday: false,
       isImportant: false,
+      groupId: null,
     });
     expect(getTodoForm(makeTodo())).toMatchObject({
       title: "Buy birthday gift",
@@ -93,6 +95,7 @@ describe("Todos screen logic", () => {
       priority: "medium" as const,
       isToday: false,
       isImportant: true,
+      groupId: null,
     };
     const existing = makeTodo();
 

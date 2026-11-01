@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import { LinkRepository } from "../repositories/links";
+import { GroupRepository } from "../repositories/groups";
 import { NoteRepository } from "../repositories/notes";
 import { TodoRepository } from "../repositories/todos";
 
@@ -104,5 +105,23 @@ describe("SQLite repositories", () => {
       repository.create({ title: "Unsafe URL", url: "javascript:alert(1)" }),
     ).rejects.toThrow();
     expect(database.runAsync).not.toHaveBeenCalled();
+  });
+
+  it("soft-deletes a group and clears assignments atomically without deleting records", async () => {
+    const groupRow = { id: "group-1", name: "Work", feature: "todo", created_at: dependencies.now(), updated_at: dependencies.now(), deleted_at: null };
+    const database = {
+      runAsync: jest.fn(async () => ({ changes: 1, lastInsertRowId: 0 })),
+      getFirstAsync: jest.fn(async () => groupRow),
+      getAllAsync: jest.fn(async () => []),
+      withExclusiveTransactionAsync: jest.fn(async (callback: (transaction: SQLiteDatabase) => Promise<void>) => callback(database as unknown as SQLiteDatabase)),
+    } as unknown as jest.Mocked<SQLiteDatabase>;
+    const repository = new GroupRepository(database, dependencies);
+
+    await expect(repository.softDelete("group-1")).resolves.toBe(true);
+
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(database.runAsync).toHaveBeenCalledTimes(2);
+    expect(database.runAsync.mock.calls[0]?.[0]).toContain("UPDATE todos SET group_id = NULL");
+    expect(database.runAsync.mock.calls[1]?.[0]).toContain("UPDATE item_groups SET deleted_at");
   });
 });

@@ -15,6 +15,7 @@ function makeNote(overrides: Partial<Note> = {}): Note {
     title: "Project ideas",
     content: "Dark mode\nWidget support",
     isPinned: false,
+    groupId: null,
     createdAt: "2026-10-30T09:00:00.000Z",
     updatedAt: "2026-10-30T09:00:00.000Z",
     deletedAt: null,
@@ -32,11 +33,12 @@ function makeCommands(): jest.Mocked<NoteCommands> {
 
 describe("Notes screen logic", () => {
   it("maps saved note fields to the edit form and provides a blank create form", () => {
-    expect(getNoteForm()).toEqual({ title: "", content: "", isPinned: false });
+    expect(getNoteForm()).toEqual({ title: "", content: "", isPinned: false, groupId: null });
     expect(getNoteForm(makeNote({ isPinned: true }))).toEqual({
       title: "Project ideas",
       content: "Dark mode\nWidget support",
       isPinned: true,
+      groupId: null,
     });
   });
 
@@ -69,7 +71,7 @@ describe("Notes screen logic", () => {
 
   it("creates a note and updates an existing note through repository commands", async () => {
     const commands = makeCommands();
-    const form = { title: "Plan", content: "First draft", isPinned: true };
+    const form = { title: "Plan", content: "First draft", isPinned: true, groupId: null };
     const existing = makeNote();
 
     await expect(saveNote(commands, form)).resolves.toBe("created");

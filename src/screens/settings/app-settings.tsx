@@ -18,6 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import type { AppSettings, DefaultView, DateFormatPreference, ThemePreference, LanguagePreference } from "@/settings/app-settings";
 import { getAppSettingsCopy } from "@/localization/screens/app-settings";
+import { DIALOG_SURFACE_STYLE } from "@/theme/paper";
 
 type ChoiceSetting = "theme" | "defaultView" | "dateFormat" | "language";
 type ChoiceValue = string;
@@ -157,7 +158,7 @@ export default function AppSettingsScreen() {
         </Card>
       </ScrollView>
 
-      <Dialog visible={activeChoice !== null} onDismiss={() => setActiveChoice(null)} style={{ borderRadius: 12 }}>
+      <Dialog visible={activeChoice !== null} onDismiss={() => setActiveChoice(null)} style={DIALOG_SURFACE_STYLE}>
         <Dialog.Title>{activeChoice ? choiceTitles[activeChoice] : ""}</Dialog.Title>
         <Dialog.Content>
           {activeChoice ? (

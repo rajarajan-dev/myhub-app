@@ -7,6 +7,11 @@ import { APP_COLORS, PAPER_FONT_CONFIG } from "@/constants/app";
 
 const fonts = configureFonts({ config: PAPER_FONT_CONFIG });
 
+export const DIALOG_SURFACE_STYLE = {
+  backgroundColor: APP_COLORS.white,
+  borderRadius: 8,
+} as const;
+
 export function createMyHubPaperTheme(isDark: boolean) {
   const base = isDark ? MD3DarkTheme : MD3LightTheme;
   return {

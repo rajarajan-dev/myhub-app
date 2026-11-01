@@ -7,6 +7,25 @@ type BackupSchemaMigration = (backup: MyHubBackup) => MyHubBackup;
 // serialized todo, note, or link shapes, so v1 backups can be promoted as-is.
 const BACKUP_SCHEMA_MIGRATIONS: Record<number, BackupSchemaMigration> = {
   1: (backup) => ({ ...backup, schemaVersion: 2 }),
+  2: (backup) => ({
+    ...backup,
+    schemaVersion: 3,
+    data: {
+      ...backup.data,
+      groups: backup.data.groups ?? [],
+      todos: backup.data.todos.map((item) => ({ ...item, groupId: item.groupId ?? null })),
+      notes: backup.data.notes.map((item) => ({ ...item, groupId: item.groupId ?? null })),
+      links: backup.data.links.map((item) => ({ ...item, groupId: item.groupId ?? null })),
+    },
+  }),
+  3: (backup) => ({
+    ...backup,
+    schemaVersion: 4,
+    data: {
+      ...backup.data,
+      groups: backup.data.groups.map((group) => ({ ...group, color: group.color ?? "#2563EB" })),
+    },
+  }),
 };
 
 export function migrateBackupToCurrentSchema(backup: MyHubBackup): MyHubBackup {

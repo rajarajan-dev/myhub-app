@@ -1,5 +1,6 @@
-import type { LinkRecord, Note, Todo, TodoPriority } from "../models";
+import type { ItemGroup, LinkRecord, Note, Todo, TodoPriority } from "../models";
 import { DataValidationError, getUtf8ByteLength, validateLinkInput, validateNoteInput, validateTodoInput } from "../validation";
+import { DEFAULT_GROUP_COLOR, isGroupColor } from "@/constants/groups";
 
 export const BACKUP_FORMAT = "myhub-data-backup";
 export const BACKUP_FORMAT_VERSION = 1;
@@ -15,7 +16,7 @@ export type MyHubBackup = {
   dataRevision: number;
   appVersion: string;
   exportedAt: string;
-  data: { todos: Todo[]; notes: Note[]; links: LinkRecord[] };
+  data: { todos: Todo[]; notes: Note[]; links: LinkRecord[]; groups: ItemGroup[] };
 };
 
 export class BackupValidationError extends Error {
@@ -74,7 +75,7 @@ function validateTodo(value: unknown): Todo {
       isToday: value.isToday,
       isImportant: value.isImportant,
     });
-    return { id: value.id as string, ...normalized, createdAt: value.createdAt as string, updatedAt: value.updatedAt as string, deletedAt: value.deletedAt as string | null };
+    return { id: value.id as string, ...normalized, groupId: value.groupId == null ? null : requireGroupId(value.groupId), createdAt: value.createdAt as string, updatedAt: value.updatedAt as string, deletedAt: value.deletedAt as string | null };
   } catch (error) {
     if (error instanceof DataValidationError) throw new BackupValidationError("A todo contains invalid data.");
     throw error;
@@ -87,7 +88,7 @@ function validateNote(value: unknown): Note {
   if (typeof value.isPinned !== "boolean") throw new BackupValidationError("A note has an invalid pin state.");
   try {
     const normalized = validateNoteInput({ title: value.title as string, content: value.content as string, isPinned: value.isPinned });
-    return { id: value.id as string, ...normalized, createdAt: value.createdAt as string, updatedAt: value.updatedAt as string, deletedAt: value.deletedAt as string | null };
+    return { id: value.id as string, ...normalized, groupId: value.groupId == null ? null : requireGroupId(value.groupId), createdAt: value.createdAt as string, updatedAt: value.updatedAt as string, deletedAt: value.deletedAt as string | null };
   } catch (error) {
     if (error instanceof DataValidationError) throw new BackupValidationError("A note contains invalid data.");
     throw error;
@@ -100,11 +101,40 @@ function validateLink(value: unknown): LinkRecord {
   if (typeof value.isFavorite !== "boolean") throw new BackupValidationError("A link has an invalid favorite state.");
   try {
     const normalized = validateLinkInput({ title: value.title as string, url: value.url as string, description: value.description as string | null, isFavorite: value.isFavorite });
-    return { id: value.id as string, ...normalized, createdAt: value.createdAt as string, updatedAt: value.updatedAt as string, deletedAt: value.deletedAt as string | null };
+    return { id: value.id as string, ...normalized, groupId: value.groupId == null ? null : requireGroupId(value.groupId), createdAt: value.createdAt as string, updatedAt: value.updatedAt as string, deletedAt: value.deletedAt as string | null };
   } catch (error) {
     if (error instanceof DataValidationError) throw new BackupValidationError("A link contains invalid data.");
     throw error;
   }
+}
+
+function requireGroupId(value: unknown): string {
+  if (typeof value !== "string" || !value.trim() || value.length > 200) {
+    throw new BackupValidationError("An item contains an invalid group ID.");
+  }
+  return value;
+}
+
+function validateGroup(value: unknown): ItemGroup {
+  if (!isObject(value)) throw new BackupValidationError("A group record is invalid.");
+  requireIdentity(value);
+  if (typeof value.name !== "string" || !value.name.trim() || value.name.length > 300) {
+    throw new BackupValidationError("A group has an invalid name.");
+  }
+  if (value.feature !== "todo" && value.feature !== "note" && value.feature !== "link") {
+    throw new BackupValidationError("A group has an unsupported feature.");
+  }
+  const color = value.color ?? DEFAULT_GROUP_COLOR;
+  if (!isGroupColor(color)) throw new BackupValidationError("A group has an unsupported color.");
+  return {
+    id: value.id as string,
+    name: value.name.trim(),
+    color,
+    feature: value.feature,
+    createdAt: value.createdAt as string,
+    updatedAt: value.updatedAt as string,
+    deletedAt: value.deletedAt as string | null,
+  };
 }
 
 export function validateBackup(value: unknown): MyHubBackup {
@@ -124,6 +154,26 @@ export function validateBackup(value: unknown): MyHubBackup {
   const todos = requireArray(value.data.todos, "todos").map(validateTodo);
   const notes = requireArray(value.data.notes, "notes").map(validateNote);
   const links = requireArray(value.data.links, "links").map(validateLink);
+  const groups = (value.data.groups === undefined ? [] : requireArray(value.data.groups, "groups")).map(validateGroup);
+  const groupFeatures = new Map(groups.map((group) => [group.id, group.feature]));
+  const groupIds = new Set<string>();
+  const activeGroupNames = new Set<string>();
+  for (const group of groups) {
+    if (groupIds.has(group.id)) throw new BackupValidationError("The backup contains duplicate group IDs.");
+    groupIds.add(group.id);
+    if (group.deletedAt === null) {
+      const key = `${group.feature}:${group.name.toLocaleLowerCase()}`;
+      if (activeGroupNames.has(key)) throw new BackupValidationError("The backup contains duplicate active group names.");
+      activeGroupNames.add(key);
+    }
+  }
+  for (const [feature, records] of [["todo", todos], ["note", notes], ["link", links]] as const) {
+    for (const record of records) {
+      if (record.groupId && groupFeatures.get(record.groupId) !== feature) {
+        throw new BackupValidationError("An item refers to a missing or incompatible group.");
+      }
+    }
+  }
   for (const records of [todos, notes, links]) {
     const ids = new Set<string>();
     for (const record of records) {
@@ -139,7 +189,7 @@ export function validateBackup(value: unknown): MyHubBackup {
     dataRevision: value.dataRevision as number,
     appVersion: value.appVersion,
     exportedAt: value.exportedAt,
-    data: { todos, notes, links },
+    data: { todos, notes, links, groups },
   };
 }
 

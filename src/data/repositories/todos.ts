@@ -7,13 +7,14 @@ import type {
   UpdateTodoInput,
 } from "../models";
 import { validateTodoInput, validateRecordId } from "../validation";
+import { assertGroupFeature } from "./groups";
 import {
   defaultRepositoryDependencies,
   toBoolean,
   type RepositoryDependencies,
 } from "./dependencies";
 
-type TodoRow = Omit<Todo, "isCompleted" | "isToday" | "isImportant" | "dueDate" | "dueTime" | "createdAt" | "updatedAt" | "deletedAt"> & {
+type TodoRow = Omit<Todo, "isCompleted" | "isToday" | "isImportant" | "dueDate" | "dueTime" | "createdAt" | "updatedAt" | "deletedAt" | "groupId"> & {
   due_date: string | null;
   due_time: string | null;
   is_completed: number | boolean;
@@ -22,6 +23,7 @@ type TodoRow = Omit<Todo, "isCompleted" | "isToday" | "isImportant" | "dueDate" 
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  group_id: string | null;
 };
 
 function mapTodo(row: TodoRow): Todo {
@@ -35,6 +37,7 @@ function mapTodo(row: TodoRow): Todo {
     isCompleted: toBoolean(row.is_completed),
     isToday: toBoolean(row.is_today),
     isImportant: toBoolean(row.is_important),
+    groupId: row.group_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,
@@ -60,6 +63,10 @@ export class TodoRepository {
       conditions.push("due_date <= ?");
       parameters.push(options.dueBefore);
     }
+    if (options.groupId !== undefined) {
+      conditions.push(options.groupId === null ? "group_id IS NULL" : "group_id = ?");
+      if (options.groupId !== null) parameters.push(options.groupId);
+    }
 
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const rows = await this.database.getAllAsync<TodoRow>(
@@ -83,14 +90,15 @@ export class TodoRepository {
 
   async create(input: CreateTodoInput): Promise<Todo> {
     const validated = validateTodoInput(input);
+    await assertGroupFeature(this.database, validated.groupId, "todo");
     const id = this.dependencies.createId();
     const now = this.dependencies.now();
 
     await this.database.runAsync(
       `INSERT INTO todos (
         id, title, description, due_date, due_time, priority,
-        is_completed, is_today, is_important, created_at, updated_at, deleted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        is_completed, is_today, is_important, group_id, created_at, updated_at, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
       id,
       validated.title,
       validated.description,
@@ -100,6 +108,7 @@ export class TodoRepository {
       validated.isCompleted ? 1 : 0,
       validated.isToday ? 1 : 0,
       validated.isImportant ? 1 : 0,
+      validated.groupId,
       now,
       now,
     );
@@ -119,11 +128,12 @@ export class TodoRepository {
     if (!existing) return null;
 
     const validated = validateTodoInput({ ...existing, ...input });
+    await assertGroupFeature(this.database, validated.groupId, "todo");
     const updatedAt = this.dependencies.now();
     await this.database.runAsync(
       `UPDATE todos SET
         title = ?, description = ?, due_date = ?, due_time = ?, priority = ?,
-        is_completed = ?, is_today = ?, is_important = ?, updated_at = ?
+        is_completed = ?, is_today = ?, is_important = ?, group_id = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
       validated.title,
       validated.description,
@@ -133,6 +143,7 @@ export class TodoRepository {
       validated.isCompleted ? 1 : 0,
       validated.isToday ? 1 : 0,
       validated.isImportant ? 1 : 0,
+      validated.groupId,
       updatedAt,
       id,
     );

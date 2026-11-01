@@ -1,17 +1,19 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { CreateNoteInput, Note, NoteListOptions, UpdateNoteInput } from "../models";
 import { validateNoteInput, validateRecordId } from "../validation";
+import { assertGroupFeature } from "./groups";
 import {
   defaultRepositoryDependencies,
   toBoolean,
   type RepositoryDependencies,
 } from "./dependencies";
 
-type NoteRow = Omit<Note, "isPinned" | "createdAt" | "updatedAt" | "deletedAt"> & {
+type NoteRow = Omit<Note, "isPinned" | "createdAt" | "updatedAt" | "deletedAt" | "groupId"> & {
   is_pinned: number | boolean;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  group_id: string | null;
 };
 
 function mapNote(row: NoteRow): Note {
@@ -20,6 +22,7 @@ function mapNote(row: NoteRow): Note {
     title: row.title,
     content: row.content,
     isPinned: toBoolean(row.is_pinned),
+    groupId: row.group_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,
@@ -34,12 +37,16 @@ export class NoteRepository {
 
   async list(options: NoteListOptions = {}): Promise<Note[]> {
     const conditions: string[] = [];
-    const parameters: number[] = [];
+    const parameters: (string | number)[] = [];
 
     if (!options.includeDeleted) conditions.push("deleted_at IS NULL");
     if (options.isPinned !== undefined) {
       conditions.push("is_pinned = ?");
       parameters.push(options.isPinned ? 1 : 0);
+    }
+    if (options.groupId !== undefined) {
+      conditions.push(options.groupId === null ? "group_id IS NULL" : "group_id = ?");
+      if (options.groupId !== null) parameters.push(options.groupId);
     }
 
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -63,17 +70,19 @@ export class NoteRepository {
 
   async create(input: CreateNoteInput): Promise<Note> {
     const validated = validateNoteInput(input);
+    await assertGroupFeature(this.database, validated.groupId, "note");
     const id = this.dependencies.createId();
     const now = this.dependencies.now();
 
     await this.database.runAsync(
       `INSERT INTO notes (
-        id, title, content, is_pinned, created_at, updated_at, deleted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+        id, title, content, is_pinned, group_id, created_at, updated_at, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
       id,
       validated.title,
       validated.content,
       validated.isPinned ? 1 : 0,
+      validated.groupId,
       now,
       now,
     );
@@ -93,13 +102,15 @@ export class NoteRepository {
     if (!existing) return null;
 
     const validated = validateNoteInput({ ...existing, ...input });
+    await assertGroupFeature(this.database, validated.groupId, "note");
     const updatedAt = this.dependencies.now();
     await this.database.runAsync(
-      `UPDATE notes SET title = ?, content = ?, is_pinned = ?, updated_at = ?
+      `UPDATE notes SET title = ?, content = ?, is_pinned = ?, group_id = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
       validated.title,
       validated.content,
       validated.isPinned ? 1 : 0,
+      validated.groupId,
       updatedAt,
       id,
     );

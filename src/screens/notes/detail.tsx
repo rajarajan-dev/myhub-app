@@ -7,7 +7,9 @@ import { Button, Dialog, IconButton, Snackbar, Text, useTheme } from "react-nati
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type Note } from "@/data";
+import { DIALOG_SURFACE_STYLE } from "@/theme/paper";
+import { getDataLayer, type ItemGroup, type Note } from "@/data";
+import { GroupNameLabel } from "@/screens/shared/GroupNameLabel";
 import { getNotesCopy } from "@/localization/screens/notes";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
@@ -27,12 +29,18 @@ export default function NoteDetailScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
   const noteId = Array.isArray(params.id) ? params.id[0] : params.id;
   const [note, setNote] = useState<Note | null>(null);
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [message, setMessage] = useState("");
 
   const loadNote = useCallback(async () => {
-    try { setNote(noteId ? await (await getDataLayer()).notes.getById(noteId) : null); }
+    try {
+      const data = await getDataLayer();
+      const [item, itemGroups] = await Promise.all([noteId ? data.notes.getById(noteId) : null, data.groups.list("note")]);
+      setNote(item);
+      setGroups(itemGroups);
+    }
     catch { setMessage(copy.loadError); setNote(null); }
     finally { setLoading(false); }
   }, [copy.loadError, noteId]);
@@ -71,6 +79,7 @@ export default function NoteDetailScreen() {
             <Text variant="labelSmall" style={{ marginTop: 8, marginBottom: 20, color: theme.colors.onSurfaceVariant }}>
               {copy.updatedPrefix} {formatUpdatedAt(note.updatedAt, settings.dateFormat, settings.language)}
             </Text>
+            <GroupNameLabel groupId={note.groupId} groups={groups} />
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
               {note.content.trim() ? (
                 <EnrichedMarkdownText
@@ -89,7 +98,7 @@ export default function NoteDetailScreen() {
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}><Text style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}>{message || copy.loadError}</Text><Button onPress={() => router.back()}>{copy.cancel}</Button></View>
         )}
-        <Dialog visible={deleteVisible} onDismiss={() => setDeleteVisible(false)} style={{ borderRadius: 12 }}>
+        <Dialog visible={deleteVisible} onDismiss={() => setDeleteVisible(false)} style={DIALOG_SURFACE_STYLE}>
           <Dialog.Title>{copy.deleteConfirmTitle}</Dialog.Title><Dialog.Content><Text>{copy.deleteConfirmation}</Text></Dialog.Content>
           <Dialog.Actions><Button onPress={() => setDeleteVisible(false)}>{copy.cancel}</Button><Button textColor={APP_COLORS.highPriority} onPress={() => void removeNote()}>{copy.confirmDelete}</Button></Dialog.Actions>
         </Dialog>

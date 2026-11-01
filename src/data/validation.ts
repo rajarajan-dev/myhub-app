@@ -2,8 +2,11 @@ import type {
   CreateLinkInput,
   CreateNoteInput,
   CreateTodoInput,
+  CreateGroupInput,
+  GroupFeature,
   TodoPriority,
 } from "./models";
+import { DEFAULT_GROUP_COLOR, isGroupColor } from "@/constants/groups";
 
 const MAX_TITLE_LENGTH = 300;
 export const MAX_TODO_DESCRIPTION_LENGTH = 10_000;
@@ -34,6 +37,24 @@ export function validateRecordId(id: string): string {
     throw new DataValidationError("A record ID is required.", "id");
   }
   return id;
+}
+
+function validateGroupId(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value !== "string" || !value.trim() || value.length > 200) {
+    throw new DataValidationError("The selected group is invalid.", "groupId");
+  }
+  return value;
+}
+
+export function validateGroupInput(input: CreateGroupInput): Required<CreateGroupInput> {
+  const name = validateTitle(input.name);
+  if (input.feature !== "todo" && input.feature !== "note" && input.feature !== "link") {
+    throw new DataValidationError("Group feature is invalid.", "feature");
+  }
+  const color = input.color ?? DEFAULT_GROUP_COLOR;
+  if (!isGroupColor(color)) throw new DataValidationError("Group color is invalid.", "color");
+  return { name, feature: input.feature as GroupFeature, color };
 }
 
 function validateTitle(value: unknown): string {
@@ -125,6 +146,7 @@ export function validateTodoInput(input: CreateTodoInput): Required<CreateTodoIn
     isCompleted: validateBoolean(input.isCompleted, "isCompleted", false),
     isToday: validateBoolean(input.isToday, "isToday", false),
     isImportant: validateBoolean(input.isImportant, "isImportant", false),
+    groupId: validateGroupId(input.groupId),
   };
 }
 
@@ -141,6 +163,7 @@ export function validateNoteInput(input: CreateNoteInput): Required<CreateNoteIn
     title: validateTitle(input.title),
     content,
     isPinned: validateBoolean(input.isPinned, "isPinned", false),
+    groupId: validateGroupId(input.groupId),
   };
 }
 
@@ -166,5 +189,6 @@ export function validateLinkInput(input: CreateLinkInput): Required<CreateLinkIn
     url,
     description: validateOptionalText(input.description, "description"),
     isFavorite: validateBoolean(input.isFavorite, "isFavorite", false),
+    groupId: validateGroupId(input.groupId),
   };
 }

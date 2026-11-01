@@ -8,6 +8,7 @@ import { getBackupCounts, type MyHubBackup } from "@/data/backup/backup-format";
 import { chooseBackupFile, exportBackupFile, mergeBackup, replaceWithBackup } from "@/backup/local-backups";
 import { getManageDataCopy } from "@/localization/screens/manage-data";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { DIALOG_SURFACE_STYLE } from "@/theme/paper";
 
 export default function ManageDataScreen() {
   const theme = useTheme();
@@ -100,7 +101,7 @@ export default function ManageDataScreen() {
         </Card>
       </ScrollView>
 
-      <Dialog visible={backup !== null} onDismiss={() => !working && setBackup(null)} style={{ borderRadius: 12 }}>
+      <Dialog visible={backup !== null} onDismiss={() => !working && setBackup(null)} style={DIALOG_SURFACE_STYLE}>
         <Dialog.Title>{copy.previewTitle}</Dialog.Title>
         <Dialog.Content>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{copy.previewBody}</Text>

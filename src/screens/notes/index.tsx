@@ -6,7 +6,10 @@ import { ActivityIndicator, Button, Card, FAB, IconButton, Menu, SegmentedButton
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type Note } from "@/data";
+import { getDataLayer, type ItemGroup, type Note } from "@/data";
+import { GroupFilterBar } from "@/screens/shared/GroupFilterBar";
+import { filterByGroup } from "@/screens/shared/group-logic";
+import { GroupNameLabel } from "@/screens/shared/GroupNameLabel";
 import { getNotesCopy } from "@/localization/screens/notes";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { formatAppDate, type DateFormatPreference } from "@/settings/app-settings";
@@ -24,6 +27,8 @@ export default function NotesScreen() {
   const { settings } = useAppSettings();
   const copy = getNotesCopy(settings.language);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null | undefined>(undefined);
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [search, setSearch] = useState("");
   const [searchVisible, setSearchVisible] = useState(false);
@@ -34,16 +39,17 @@ export default function NotesScreen() {
 
   const loadNotes = useCallback(async () => {
     try {
-      const repository = (await getDataLayer()).notes;
-      setNotes(await repository.list({ isPinned: filter === "pinned" ? true : undefined }));
+      const data = await getDataLayer();
+      const [items, itemGroups] = await Promise.all([data.notes.list(), data.groups.list("note")]);
+      setNotes(items); setGroups(itemGroups);
       setError("");
     } catch { setError(copy.loadError); }
     finally { setLoading(false); }
-  }, [copy.loadError, filter]);
+  }, [copy.loadError]);
   useFocusEffect(useCallback(() => { void loadNotes(); }, [loadNotes]));
 
-  const visibleNotes = useMemo(() => filterNotes(notes, filter, search), [notes, filter, search]);
-  const selectFilter = (value: string) => { setLoading(true); setFilter(value as NoteFilter); };
+  const visibleNotes = useMemo(() => filterByGroup(filterNotes(notes, filter, search), selectedGroupId), [notes, filter, search, selectedGroupId]);
+  const selectFilter = (value: string) => setFilter(value as NoteFilter);
 
   const handleTogglePinned = async (note: Note) => {
     try { await toggleNotePinned((await getDataLayer()).notes, note); await loadNotes(); }
@@ -60,6 +66,7 @@ export default function NotesScreen() {
           <Text variant="titleSmall" numberOfLines={1} style={{ fontFamily: "Inter_600SemiBold" }}>{item.title}</Text>
           <Text variant="bodySmall" numberOfLines={1} style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>{getNotePreview(item.content) || copy.noContent}</Text>
           <Text variant="labelSmall" style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>{formatUpdatedAt(item.updatedAt, settings.dateFormat, settings.language)}</Text>
+          <GroupNameLabel groupId={item.groupId} groups={groups} />
         </View>
         <IconButton icon={item.isPinned ? "star" : "star-outline"} iconColor={item.isPinned ? APP_COLORS.notes : APP_COLORS.textPlaceholder} size={20} accessibilityLabel={item.isPinned ? copy.unpin : copy.pin} onPress={() => void handleTogglePinned(item)} />
       </Card.Content>
@@ -83,6 +90,11 @@ export default function NotesScreen() {
         </View>
         {searchVisible ? <TextInput mode="outlined" placeholder={copy.search} value={search} onChangeText={setSearch} left={<TextInput.Icon icon="magnify" />} style={{ marginBottom: 10, backgroundColor: theme.colors.surface }} accessibilityLabel={copy.search} /> : null}
         <SegmentedButtons value={filter} onValueChange={selectFilter} buttons={[{ value: "all", label: copy.all }, { value: "pinned", label: copy.pinned }, { value: "recent", label: copy.recent }]} style={{ marginBottom: 16 }} />
+        <GroupFilterBar groups={groups} selectedGroupId={selectedGroupId} language={settings.language} onSelect={setSelectedGroupId}
+          onCreate={async (name, color) => { await (await getDataLayer()).groups.create({ name, color, feature: "note" }); await loadNotes(); }}
+          onRename={async (id, name) => { await (await getDataLayer()).groups.update(id, { name }); await loadNotes(); }}
+          onSetColor={async (id, color) => { await (await getDataLayer()).groups.update(id, { color }); await loadNotes(); }}
+          onDelete={async (id) => { await (await getDataLayer()).groups.softDelete(id); if (selectedGroupId === id) setSelectedGroupId(undefined); await loadNotes(); }} />
         {loading ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><ActivityIndicator animating color={APP_COLORS.notes} /></View>
         ) : error ? (
@@ -97,7 +109,7 @@ export default function NotesScreen() {
           </View>
         )}
       </View>
-      <FAB icon="plus" color={APP_COLORS.white} style={{ position: "absolute", right: 18, bottom: 16, backgroundColor: APP_COLORS.primary, borderRadius: 28 }} onPress={() => router.push("/note/add")} accessibilityLabel={copy.add} />
+      <FAB icon="plus" color={APP_COLORS.white} style={{ position: "absolute", right: 18, bottom: 16, backgroundColor: APP_COLORS.primary, borderRadius: 28 }} onPress={() => router.push({ pathname: "/note/add", params: selectedGroupId ? { groupId: selectedGroupId } : {} })} accessibilityLabel={copy.add} />
       <Snackbar visible={Boolean(snackbar)} onDismiss={() => setSnackbar("")} duration={2500}>{snackbar}</Snackbar>
     </SafeAreaView>
   );

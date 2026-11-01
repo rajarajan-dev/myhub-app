@@ -5,7 +5,10 @@ import { FlatList, Pressable, View } from "react-native";
 import { ActivityIndicator, Button, Card, FAB, IconButton, Menu, SegmentedButtons, Snackbar, Text, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type Todo } from "@/data";
+import { getDataLayer, type ItemGroup, type Todo } from "@/data";
+import { GroupFilterBar } from "@/screens/shared/GroupFilterBar";
+import { filterByGroup } from "@/screens/shared/group-logic";
+import { GroupNameLabel } from "@/screens/shared/GroupNameLabel";
 import { getTodosCopy } from "@/localization/screens/todos";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { filterTodos, getLocalDateString, getTodoDescription, toggleTodoCompleted, toggleTodoImportant, type TodoFilter } from "./todos.logic";
@@ -15,6 +18,8 @@ export default function TodosScreen() {
   const { settings } = useAppSettings();
   const copy = getTodosCopy(settings.language);
   const [todos, setTodos] = useState<Todo[]>([]);
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null | undefined>(undefined);
   const [filter, setFilter] = useState<TodoFilter>("all");
   const [search, setSearch] = useState("");
   const [searchVisible, setSearchVisible] = useState(false);
@@ -25,7 +30,9 @@ export default function TodosScreen() {
 
   const loadTodos = useCallback(async () => {
     try {
-      setTodos(await (await getDataLayer()).todos.list());
+      const data = await getDataLayer();
+      const [items, itemGroups] = await Promise.all([data.todos.list(), data.groups.list("todo")]);
+      setTodos(items); setGroups(itemGroups);
       setError("");
     } catch {
       setError(copy.loadError);
@@ -39,8 +46,8 @@ export default function TodosScreen() {
   }, [loadTodos]));
 
   const visibleTodos = useMemo(
-    () => filterTodos(todos, filter, search, getLocalDateString(new Date()), settings.showCompletedTodos),
-    [todos, filter, search, settings.showCompletedTodos],
+    () => filterByGroup(filterTodos(todos, filter, search, getLocalDateString(new Date()), settings.showCompletedTodos), selectedGroupId),
+    [todos, filter, search, settings.showCompletedTodos, selectedGroupId],
   );
 
   const openDetail = (todo: Todo) => router.push({ pathname: "/todo/[id]", params: { id: todo.id } });
@@ -100,6 +107,7 @@ export default function TodosScreen() {
               <MaterialCommunityIcons name="circle" size={6} color={indicatorColor} />
               <Text numberOfLines={1} variant="labelSmall" style={{ color: overdue ? APP_COLORS.overdue : theme.colors.onSurfaceVariant }}>{detail}</Text>
             </View>
+            <GroupNameLabel groupId={item.groupId} groups={groups} />
           </Pressable>
           <IconButton
             icon={item.isImportant ? "star" : "star-outline"}
@@ -150,6 +158,11 @@ export default function TodosScreen() {
           ]}
           style={{ marginBottom: 16 }}
         />
+        <GroupFilterBar groups={groups} selectedGroupId={selectedGroupId} language={settings.language} onSelect={setSelectedGroupId}
+          onCreate={async (name, color) => { await (await getDataLayer()).groups.create({ name, color, feature: "todo" }); await loadTodos(); }}
+          onRename={async (id, name) => { await (await getDataLayer()).groups.update(id, { name }); await loadTodos(); }}
+          onSetColor={async (id, color) => { await (await getDataLayer()).groups.update(id, { color }); await loadTodos(); }}
+          onDelete={async (id) => { await (await getDataLayer()).groups.softDelete(id); if (selectedGroupId === id) setSelectedGroupId(undefined); await loadTodos(); }} />
 
         {loading ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><ActivityIndicator animating color={APP_COLORS.primary} /></View>
@@ -176,7 +189,7 @@ export default function TodosScreen() {
           </View>
         )}
       </View>
-      <FAB icon="plus" color={APP_COLORS.white} style={{ position: "absolute", right: 18, bottom: 16, backgroundColor: APP_COLORS.primary, borderRadius: 28 }} onPress={() => router.push("/todo/add")} accessibilityLabel={copy.addTodo} />
+      <FAB icon="plus" color={APP_COLORS.white} style={{ position: "absolute", right: 18, bottom: 16, backgroundColor: APP_COLORS.primary, borderRadius: 28 }} onPress={() => router.push({ pathname: "/todo/add", params: selectedGroupId ? { groupId: selectedGroupId } : {} })} accessibilityLabel={copy.addTodo} />
       <Snackbar visible={Boolean(snackbar)} onDismiss={() => setSnackbar("")} duration={2500}>{snackbar}</Snackbar>
     </SafeAreaView>
   );

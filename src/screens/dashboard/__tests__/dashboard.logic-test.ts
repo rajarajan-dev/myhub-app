@@ -18,6 +18,7 @@ function makeTodo(overrides: Partial<Todo> = {}): Todo {
     isCompleted: false,
     isToday: false,
     isImportant: false,
+    groupId: null,
     createdAt: "2026-10-30T09:00:00.000Z",
     updatedAt: "2026-10-30T09:00:00.000Z",
     deletedAt: null,
@@ -31,6 +32,7 @@ function makeNote(overrides: Partial<Note> = {}): Note {
     title: "Project ideas",
     content: "Dark mode and widget support",
     isPinned: false,
+    groupId: null,
     createdAt: "2026-10-30T09:00:00.000Z",
     updatedAt: "2026-10-30T09:00:00.000Z",
     deletedAt: null,
@@ -45,6 +47,7 @@ function makeLink(overrides: Partial<LinkRecord> = {}): LinkRecord {
     url: "https://reactnative.dev",
     description: null,
     isFavorite: false,
+    groupId: null,
     createdAt: "2026-10-30T09:00:00.000Z",
     updatedAt: "2026-10-30T09:00:00.000Z",
     deletedAt: null,
@@ -63,7 +66,7 @@ describe("Home dashboard logic", () => {
 
   it("builds recent rows across features in updated order with their feature destinations", () => {
     const items = createRecentItems({
-      todos: [makeTodo({ updatedAt: "2026-10-30T09:00:00.000Z" })],
+      todos: [makeTodo({ updatedAt: "2026-10-30T09:00:00.000Z", groupId: "todo-work" })],
       notes: [makeNote({ updatedAt: "2026-10-31T10:00:00.000Z" })],
       links: [makeLink({ updatedAt: "2026-10-31T11:00:00.000Z" })],
     });
@@ -76,6 +79,7 @@ describe("Home dashboard logic", () => {
     });
     expect(items[1]?.route).toBe("/(tabs)/notes");
     expect(items[2]?.route).toBe("/(tabs)/todos");
+    expect(items[2]?.groupId).toBe("todo-work");
   });
 
   it("welcomes users by name when available and falls back when it is missing", () => {

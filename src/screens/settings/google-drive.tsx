@@ -12,6 +12,7 @@ import { getBackupCounts, parseBackup, serializeBackup, type MyHubBackup } from 
 import { createBackupSnapshot, getDataLayer, readDataRevision } from "@/data";
 import { getGoogleDriveCopy } from "@/localization/screens/google-drive";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
+import { DIALOG_SURFACE_STYLE } from "@/theme/paper";
 
 type LastBackup = { fileId: string; date: string; dataRevision: number };
 
@@ -249,7 +250,7 @@ export default function GoogleDriveScreen() {
         ) : null}
       </ScrollView>
 
-      <Dialog visible={preview !== null} onDismiss={() => !working && setPreview(null)} style={{ borderRadius: 12 }}>
+      <Dialog visible={preview !== null} onDismiss={() => !working && setPreview(null)} style={DIALOG_SURFACE_STYLE}>
         <Dialog.Title>{copy.restoreTitle}</Dialog.Title>
         <Dialog.Content>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{copy.restoreBody}</Text>

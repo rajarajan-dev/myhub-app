@@ -4,15 +4,18 @@ import {
   MAX_NOTE_CONTENT_LENGTH,
   MAX_TODO_DESCRIPTION_LENGTH,
   getUtf8ByteLength,
+  validateGroupInput,
   validateLinkInput,
   validateNoteInput,
   validateTodoInput,
 } from "../validation";
+import { DEFAULT_GROUP_COLOR } from "@/constants/groups";
 
 describe("data model validation", () => {
   it("normalizes a todo and applies safe defaults", () => {
     expect(validateTodoInput({ title: "  Call the dentist  " })).toEqual({
       title: "Call the dentist",
+      groupId: null,
       description: null,
       dueDate: null,
       dueTime: null,
@@ -44,6 +47,7 @@ describe("data model validation", () => {
       validateNoteInput({ title: "  Project ideas  ", content: "  - idea\n" }),
     ).toEqual({
       title: "Project ideas",
+      groupId: null,
       content: "  - idea\n",
       isPinned: false,
     });
@@ -53,6 +57,7 @@ describe("data model validation", () => {
     expect(validateLinkInput({ title: "Docs", url: " https://reactnative.dev " })).toEqual({
       title: "Docs",
       url: "https://reactnative.dev",
+      groupId: null,
       description: null,
       isFavorite: false,
     });
@@ -62,6 +67,11 @@ describe("data model validation", () => {
     expect(() => validateLinkInput({ title: "Bad", url: "not a URL" })).toThrow(
       /Enter a valid URL/,
     );
+  });
+
+  it("defaults new groups to the standard color and rejects colors outside the palette", () => {
+    expect(validateGroupInput({ name: "Work", feature: "todo" })).toEqual({ name: "Work", feature: "todo", color: DEFAULT_GROUP_COLOR });
+    expect(() => validateGroupInput({ name: "Work", feature: "todo", color: "#123456" as never })).toThrow("Group color is invalid");
   });
 
   it("counts UTF-8 bytes and enforces record field limits", () => {

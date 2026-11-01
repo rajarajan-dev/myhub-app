@@ -7,6 +7,7 @@ export type LinkForm = {
   url: string;
   description: string;
   isFavorite: boolean;
+  groupId: string | null;
 };
 
 export type LinkCommands = {
@@ -20,15 +21,17 @@ export const EMPTY_LINK_FORM: LinkForm = {
   url: "",
   description: "",
   isFavorite: false,
+  groupId: null,
 };
 
-export function getLinkForm(link?: LinkRecord | null): LinkForm {
-  if (!link) return { ...EMPTY_LINK_FORM };
+export function getLinkForm(link?: LinkRecord | null, defaultGroupId: string | null = null): LinkForm {
+  if (!link) return { ...EMPTY_LINK_FORM, groupId: defaultGroupId };
   return {
     title: link.title,
     url: link.url,
     description: link.description ?? "",
     isFavorite: link.isFavorite,
+    groupId: link.groupId,
   };
 }
 
@@ -51,6 +54,7 @@ export function toLinkInput(form: LinkForm): CreateLinkInput {
     url: form.url,
     description: form.description,
     isFavorite: form.isFavorite,
+    groupId: form.groupId,
   };
 }
 

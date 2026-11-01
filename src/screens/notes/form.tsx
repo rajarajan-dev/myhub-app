@@ -7,9 +7,10 @@ import { Button, IconButton, Portal, Snackbar, Switch, Text, TextInput, useTheme
 import { EnrichedMarkdownTextInput, type EnrichedMarkdownTextInputInstance, type StyleState } from "react-native-enriched-markdown";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type Note } from "@/data";
+import { getDataLayer, type ItemGroup, type Note } from "@/data";
 import { DataValidationError } from "@/data/validation";
 import { getNotesCopy } from "@/localization/screens/notes";
+import { GroupPicker } from "@/screens/shared/GroupFilterBar";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { getNoteForm, saveNote, type NoteForm } from "./notes.logic";
 
@@ -17,10 +18,12 @@ export default function NoteFormScreen() {
   const theme = useTheme();
   const { settings } = useAppSettings();
   const copy = getNotesCopy(settings.language);
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{ id?: string | string[]; groupId?: string | string[] }>();
   const noteId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const defaultGroupId = Array.isArray(params.groupId) ? params.groupId[0] : params.groupId;
   const [editingNote, setEditingNote] = useState<Note | null>(null);
-  const [form, setForm] = useState<NoteForm>(() => getNoteForm());
+  const [form, setForm] = useState<NoteForm>(() => getNoteForm(null, defaultGroupId ?? null));
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
   const [loading, setLoading] = useState(Boolean(noteId));
   const [saving, setSaving] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -28,6 +31,12 @@ export default function NoteFormScreen() {
   const [message, setMessage] = useState("");
   const editorRef = useRef<EnrichedMarkdownTextInputInstance>(null);
   const [formatState, setFormatState] = useState<StyleState | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getDataLayer().then((data) => data.groups.list("note")).then((items) => { if (active) setGroups(items); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!noteId) return;
@@ -80,6 +89,12 @@ export default function NoteFormScreen() {
           {loading ? <View style={{ flex: 1 }} /> : (
             <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
               <TextInput mode="outlined" placeholder={copy.titleLabel} value={form.title} onChangeText={(title) => setForm((current) => ({ ...current, title }))} autoCapitalize="sentences" returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={Keyboard.dismiss} style={{ marginTop: 8, marginBottom: 12, backgroundColor: theme.colors.surface }} accessibilityLabel={copy.titleLabel} />
+              <GroupPicker groups={groups} groupId={form.groupId} language={settings.language}
+                onChange={(groupId) => setForm((current) => ({ ...current, groupId }))}
+                onCreate={async (name, color) => { const repository = (await getDataLayer()).groups; const group = await repository.create({ name, color, feature: "note" }); setGroups((current) => [...current, group].sort((a, b) => a.name.localeCompare(b.name))); return group; }}
+                onRename={async (id, name) => { await (await getDataLayer()).groups.update(id, { name }); setGroups((current) => current.map((group) => group.id === id ? { ...group, name } : group).sort((a, b) => a.name.localeCompare(b.name))); }}
+                onSetColor={async (id, color) => { await (await getDataLayer()).groups.update(id, { color }); setGroups((current) => current.map((group) => group.id === id ? { ...group, color } : group)); }}
+                onDelete={async (id) => { await (await getDataLayer()).groups.softDelete(id); setGroups((current) => current.filter((group) => group.id !== id)); }} />
               <View style={{ marginBottom: 12, borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8, backgroundColor: theme.colors.surface, overflow: "hidden" }}>
                 <View accessibilityRole="toolbar" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: theme.colors.outlineVariant, paddingHorizontal: 4 }}>
                   <IconButton icon="format-bold" size={19} accessibilityLabel={copy.bold} iconColor={formatState?.bold.isActive ? theme.colors.primary : theme.colors.onSurfaceVariant} onPress={() => editorRef.current?.toggleBold()} />

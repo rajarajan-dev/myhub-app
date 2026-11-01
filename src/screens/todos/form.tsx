@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { StatusBar } from "expo-status-bar";
-import { Button, Dialog, IconButton, Portal, Snackbar, Surface, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { Button, Dialog, IconButton, Portal, RadioButton, Snackbar, Surface, Switch, Text, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type Todo, type TodoPriority } from "@/data";
+import { DIALOG_SURFACE_STYLE } from "@/theme/paper";
+import { getDataLayer, type ItemGroup, type Todo, type TodoPriority } from "@/data";
 import { DataValidationError } from "@/data/validation";
 import { getTodosCopy } from "@/localization/screens/todos";
+import { GroupPicker } from "@/screens/shared/GroupFilterBar";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { formatAppDate } from "@/settings/app-settings";
 import { getLocalDateString, getLocalTimeString, getTodoForm, parseLocalDate, parseLocalTime, saveTodo, type TodoForm } from "./todos.logic";
@@ -30,10 +32,12 @@ export default function TodoFormScreen() {
   const theme = useTheme();
   const { settings } = useAppSettings();
   const copy = getTodosCopy(settings.language);
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{ id?: string | string[]; groupId?: string | string[] }>();
   const todoId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const defaultGroupId = Array.isArray(params.groupId) ? params.groupId[0] : params.groupId;
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
-  const [form, setForm] = useState<TodoForm>(() => getTodoForm());
+  const [form, setForm] = useState<TodoForm>(() => getTodoForm(null, defaultGroupId ?? null));
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
   const [loading, setLoading] = useState(Boolean(todoId));
   const [saving, setSaving] = useState(false);
   const [activePicker, setActivePicker] = useState<"date" | "time" | null>(null);
@@ -41,6 +45,12 @@ export default function TodoFormScreen() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void getDataLayer().then((data) => data.groups.list("todo")).then((items) => { if (active) setGroups(items); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!todoId) return;
@@ -138,6 +148,12 @@ export default function TodoFormScreen() {
                 style={{ minHeight: 92, marginBottom: 12, backgroundColor: theme.colors.surface }}
                 accessibilityLabel={copy.descriptionLabel}
               />
+              <GroupPicker groups={groups} groupId={form.groupId} language={settings.language}
+                onChange={(groupId) => setForm((current) => ({ ...current, groupId }))}
+                onCreate={async (name, color) => { const repository = (await getDataLayer()).groups; const group = await repository.create({ name, color, feature: "todo" }); setGroups((current) => [...current, group].sort((a, b) => a.name.localeCompare(b.name))); return group; }}
+                onRename={async (id, name) => { await (await getDataLayer()).groups.update(id, { name }); setGroups((current) => current.map((group) => group.id === id ? { ...group, name } : group).sort((a, b) => a.name.localeCompare(b.name))); }}
+                onSetColor={async (id, color) => { await (await getDataLayer()).groups.update(id, { color }); setGroups((current) => current.map((group) => group.id === id ? { ...group, color } : group)); }}
+                onDelete={async (id) => { await (await getDataLayer()).groups.softDelete(id); setGroups((current) => current.filter((group) => group.id !== id)); }} />
 
               <View style={rowStyle}>
                 <Pressable
@@ -204,14 +220,22 @@ export default function TodoFormScreen() {
           )}
         </KeyboardAvoidingView>
 
-        <Dialog visible={priorityDialogVisible} onDismiss={() => setPriorityDialogVisible(false)} style={{ borderRadius: 12 }}>
+        <Dialog visible={priorityDialogVisible} onDismiss={() => setPriorityDialogVisible(false)} style={DIALOG_SURFACE_STYLE}>
           <Dialog.Title>{copy.priority}</Dialog.Title>
-          <Dialog.Content>
-            {(["low", "medium", "high"] as const).map((priority) => (
-              <Button key={priority} icon={priority === form.priority ? "radiobox-marked" : "radiobox-blank"} onPress={() => setPriority(priority)} textColor={PRIORITY_COLORS[priority]}>
-                {copy[priority]}
-              </Button>
-            ))}
+          <Dialog.Content style={{ paddingTop: 0 }}>
+            <RadioButton.Group onValueChange={(value) => setPriority(value as TodoPriority)} value={form.priority}>
+              {(["low", "medium", "high"] as const).map((priority) => (
+                <RadioButton.Item
+                  key={priority}
+                  value={priority}
+                  label={copy[priority]}
+                  position="leading"
+                  color={PRIORITY_COLORS[priority]}
+                  style={{ paddingHorizontal: 0 }}
+                  labelStyle={{ flex: 1, textAlign: "left", color: theme.colors.onSurface, fontFamily: "Inter_500Medium" }}
+                />
+              ))}
+            </RadioButton.Group>
           </Dialog.Content>
         </Dialog>
         {Platform.OS === "ios" && activePicker ? (

@@ -22,7 +22,7 @@ describe("SQLite schema migrations", () => {
 
     await migrateDatabase(database as never);
 
-    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(2);
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(4);
     const schemaSql = transaction.execAsync.mock.calls[0]?.[0] ?? "";
     expect(schemaSql).toContain("CREATE TABLE todos");
     expect(schemaSql).toContain("CREATE TABLE notes");
@@ -33,6 +33,11 @@ describe("SQLite schema migrations", () => {
     expect(revisionSql).toContain("todos_data_revision_insert");
     expect(revisionSql).toContain("notes_data_revision_update");
     expect(revisionSql).toContain("links_data_revision_delete");
+    const groupSql = transaction.execAsync.mock.calls[4]?.[0] ?? "";
+    expect(groupSql).toContain("CREATE TABLE item_groups");
+    expect(groupSql).toContain("ALTER TABLE todos ADD COLUMN group_id");
+    expect(groupSql).toContain("ON DELETE SET NULL");
+    expect(transaction.execAsync.mock.calls[6]?.[0]).toContain("ADD COLUMN color TEXT");
     expect(transaction.execAsync).toHaveBeenLastCalledWith(
       `PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`,
     );
@@ -41,8 +46,23 @@ describe("SQLite schema migrations", () => {
   it("adds data revision triggers to an existing version 1 database", async () => {
     const { database, transaction } = createMigrationDatabase(1);
     await migrateDatabase(database as never);
-    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(3);
     expect(transaction.execAsync.mock.calls[0]?.[0]).toContain("data_revision");
+  });
+
+  it("adds groups and their color field to a version 2 database", async () => {
+    const { database, transaction } = createMigrationDatabase(2);
+    await migrateDatabase(database as never);
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(2);
+    expect(transaction.execAsync.mock.calls[0]?.[0]).toContain("CREATE TABLE item_groups");
+    expect(transaction.execAsync.mock.calls[2]?.[0]).toContain("ADD COLUMN color TEXT");
+  });
+
+  it("adds the default group color to existing version 3 groups", async () => {
+    const { database, transaction } = createMigrationDatabase(3);
+    await migrateDatabase(database as never);
+    expect(database.withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+    expect(transaction.execAsync.mock.calls[0]?.[0]).toContain("DEFAULT '#2563EB'");
   });
 
   it("does nothing when the database is already current", async () => {

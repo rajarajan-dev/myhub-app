@@ -12,6 +12,7 @@ export type TodoForm = {
   priority: TodoPriority;
   isToday: boolean;
   isImportant: boolean;
+  groupId: string | null;
 };
 
 export type TodoCommands = {
@@ -28,10 +29,11 @@ export const EMPTY_TODO_FORM: TodoForm = {
   priority: "medium",
   isToday: false,
   isImportant: false,
+  groupId: null,
 };
 
-export function getTodoForm(todo?: Todo | null): TodoForm {
-  if (!todo) return { ...EMPTY_TODO_FORM };
+export function getTodoForm(todo?: Todo | null, defaultGroupId: string | null = null): TodoForm {
+  if (!todo) return { ...EMPTY_TODO_FORM, groupId: defaultGroupId };
   return {
     title: todo.title,
     description: todo.description ?? "",
@@ -40,6 +42,7 @@ export function getTodoForm(todo?: Todo | null): TodoForm {
     priority: todo.priority,
     isToday: todo.isToday,
     isImportant: todo.isImportant,
+    groupId: todo.groupId,
   };
 }
 
@@ -99,6 +102,7 @@ export async function saveTodo(
     priority: form.priority,
     isToday: form.isToday,
     isImportant: form.isImportant,
+    groupId: form.groupId,
   };
   if (editingTodo) {
     await repository.update(editingTodo.id, input);

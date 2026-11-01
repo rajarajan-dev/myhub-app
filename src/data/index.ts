@@ -1,5 +1,6 @@
 import { getDatabase } from "./database";
 import { LinkRepository } from "./repositories/links";
+import { GroupRepository } from "./repositories/groups";
 import { MetadataRepository } from "./repositories/metadata";
 import { NoteRepository } from "./repositories/notes";
 import { TodoRepository } from "./repositories/todos";
@@ -15,6 +16,7 @@ export interface MyHubDataLayer {
   todos: TodoRepository;
   notes: NoteRepository;
   links: LinkRepository;
+  groups: GroupRepository;
   metadata: MetadataRepository;
 }
 
@@ -27,6 +29,7 @@ export function getDataLayer(): Promise<MyHubDataLayer> {
       todos: new TodoRepository(database),
       notes: new NoteRepository(database),
       links: new LinkRepository(database),
+      groups: new GroupRepository(database),
       metadata: new MetadataRepository(database),
     }));
     dataLayerPromise = initializing;

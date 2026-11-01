@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 type Migration = {
   version: number;
@@ -108,6 +108,48 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE TRIGGER links_data_revision_delete AFTER DELETE ON links BEGIN
         UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
       END;
+    `,
+  },
+  {
+    version: 3,
+    sql: `
+      CREATE TABLE item_groups (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        feature TEXT NOT NULL CHECK (feature IN ('todo', 'note', 'link')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE UNIQUE INDEX item_groups_name_feature_idx
+        ON item_groups (feature, lower(name)) WHERE deleted_at IS NULL;
+      CREATE INDEX item_groups_feature_idx
+        ON item_groups (feature, name COLLATE NOCASE) WHERE deleted_at IS NULL;
+
+      ALTER TABLE todos ADD COLUMN group_id TEXT REFERENCES item_groups(id) ON DELETE SET NULL;
+      ALTER TABLE notes ADD COLUMN group_id TEXT REFERENCES item_groups(id) ON DELETE SET NULL;
+      ALTER TABLE links ADD COLUMN group_id TEXT REFERENCES item_groups(id) ON DELETE SET NULL;
+      CREATE INDEX todos_group_idx ON todos (group_id) WHERE deleted_at IS NULL;
+      CREATE INDEX notes_group_idx ON notes (group_id) WHERE deleted_at IS NULL;
+      CREATE INDEX links_group_idx ON links (group_id) WHERE deleted_at IS NULL;
+
+      CREATE TRIGGER item_groups_data_revision_insert AFTER INSERT ON item_groups BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER item_groups_data_revision_update AFTER UPDATE ON item_groups BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+      CREATE TRIGGER item_groups_data_revision_delete AFTER DELETE ON item_groups BEGIN
+        UPDATE app_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_revision';
+      END;
+    `,
+  },
+  {
+    version: 4,
+    sql: `
+      ALTER TABLE item_groups ADD COLUMN color TEXT NOT NULL DEFAULT '#2563EB'
+        CHECK (color IN ('#2563EB', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4', '#EF4444'));
     `,
   },
 ];

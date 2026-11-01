@@ -18,6 +18,7 @@ export type DashboardRecentItem = {
   title: string;
   subtitle: string;
   updatedAt: string;
+  groupId: string | null;
   color: string;
   background: string;
   icon: string;
@@ -101,6 +102,7 @@ export function createRecentItems(
     title: todo.title,
     subtitle: todoSubtitle(todo, dateFormat, language),
     updatedAt: todo.updatedAt,
+    groupId: todo.groupId,
   }));
   const notes = records.notes.map((note) => ({
     id: note.id,
@@ -108,6 +110,7 @@ export function createRecentItems(
     title: note.title,
     subtitle: truncate(note.content) || getDashboardCopy(language).emptyNote,
     updatedAt: note.updatedAt,
+    groupId: note.groupId,
   }));
   const links = records.links.map((link) => ({
     id: link.id,
@@ -115,6 +118,7 @@ export function createRecentItems(
     title: link.title,
     subtitle: link.url,
     updatedAt: link.updatedAt,
+    groupId: link.groupId,
   }));
 
   return [...todos, ...notes, ...links]

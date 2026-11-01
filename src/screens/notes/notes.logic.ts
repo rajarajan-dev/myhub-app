@@ -6,6 +6,7 @@ export type NoteForm = {
   title: string;
   content: string;
   isPinned: boolean;
+  groupId: string | null;
 };
 
 export type NoteCommands = {
@@ -18,11 +19,12 @@ export const EMPTY_NOTE_FORM: NoteForm = {
   title: "",
   content: "",
   isPinned: false,
+  groupId: null,
 };
 
-export function getNoteForm(note?: Note | null): NoteForm {
-  if (!note) return { ...EMPTY_NOTE_FORM };
-  return { title: note.title, content: note.content, isPinned: note.isPinned };
+export function getNoteForm(note?: Note | null, defaultGroupId: string | null = null): NoteForm {
+  if (!note) return { ...EMPTY_NOTE_FORM, groupId: defaultGroupId };
+  return { title: note.title, content: note.content, isPinned: note.isPinned, groupId: note.groupId };
 }
 
 export function filterNotes(

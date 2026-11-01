@@ -6,7 +6,10 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, Button, Card, FAB, IconButton, Menu, SegmentedButtons, Snackbar, Text, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_COLORS } from "@/constants/app";
-import { getDataLayer, type LinkRecord } from "@/data";
+import { getDataLayer, type ItemGroup, type LinkRecord } from "@/data";
+import { GroupFilterBar } from "@/screens/shared/GroupFilterBar";
+import { filterByGroup } from "@/screens/shared/group-logic";
+import { GroupNameLabel } from "@/screens/shared/GroupNameLabel";
 import { getLinksCopy } from "@/localization/screens/links";
 import { useAppSettings } from "@/settings/AppSettingsProvider";
 import { filterLinks, toggleLinkFavorite, type LinkFilter } from "./links.logic";
@@ -16,6 +19,8 @@ export default function LinksScreen() {
   const { settings } = useAppSettings();
   const copy = getLinksCopy(settings.language);
   const [links, setLinks] = useState<LinkRecord[]>([]);
+  const [groups, setGroups] = useState<ItemGroup[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null | undefined>(undefined);
   const [filter, setFilter] = useState<LinkFilter>("all");
   const [search, setSearch] = useState("");
   const [searchVisible, setSearchVisible] = useState(false);
@@ -26,16 +31,17 @@ export default function LinksScreen() {
 
   const loadLinks = useCallback(async () => {
     try {
-      const repository = (await getDataLayer()).links;
-      setLinks(await repository.list({ isFavorite: filter === "favorites" ? true : undefined }));
+      const data = await getDataLayer();
+      const [items, itemGroups] = await Promise.all([data.links.list(), data.groups.list("link")]);
+      setLinks(items); setGroups(itemGroups);
       setError("");
     } catch { setError(copy.loadError); }
     finally { setLoading(false); }
-  }, [copy.loadError, filter]);
+  }, [copy.loadError]);
   useFocusEffect(useCallback(() => { void loadLinks(); }, [loadLinks]));
 
-  const visibleLinks = useMemo(() => filterLinks(links, search), [links, search]);
-  const selectFilter = (value: string) => { setLoading(true); setFilter(value as LinkFilter); };
+  const visibleLinks = useMemo(() => filterByGroup(filterLinks(links.filter((link) => filter !== "favorites" || link.isFavorite), search), selectedGroupId), [links, search, filter, selectedGroupId]);
+  const selectFilter = (value: string) => setFilter(value as LinkFilter);
 
   const handleToggleFavorite = async (link: LinkRecord) => {
     try { await toggleLinkFavorite((await getDataLayer()).links, link); await loadLinks(); }
@@ -50,6 +56,7 @@ export default function LinksScreen() {
           <Text variant="titleSmall" numberOfLines={1} style={{ fontFamily: "Inter_600SemiBold" }}>{item.title}</Text>
           <Text variant="bodySmall" numberOfLines={1} style={{ marginTop: 3, color: APP_COLORS.primary }}>{item.url}</Text>
           {item.description ? <Text variant="bodySmall" numberOfLines={1} style={{ marginTop: 3, color: theme.colors.onSurfaceVariant }}>{item.description}</Text> : null}
+          <GroupNameLabel groupId={item.groupId} groups={groups} />
         </View>
         <IconButton icon={item.isFavorite ? "star" : "star-outline"} iconColor={item.isFavorite ? APP_COLORS.warning : APP_COLORS.textPlaceholder} size={20} accessibilityLabel={item.isFavorite ? copy.removeFavorite : copy.addFavorite} onPress={() => void handleToggleFavorite(item)} />
       </Card.Content>
@@ -74,6 +81,11 @@ export default function LinksScreen() {
         <Text variant="bodyMedium" style={{ marginTop: 4, marginBottom: 16, color: theme.colors.onSurfaceVariant }}>{copy.subtitle}</Text>
         {searchVisible ? <TextInput mode="outlined" placeholder={copy.search} value={search} onChangeText={setSearch} left={<TextInput.Icon icon="magnify" />} style={{ marginBottom: 14, backgroundColor: theme.colors.surface }} accessibilityLabel={copy.search} /> : null}
         <SegmentedButtons value={filter} onValueChange={selectFilter} buttons={[{ value: "all", label: copy.all }, { value: "favorites", label: copy.favorites }]} style={{ marginBottom: 16 }} />
+        <GroupFilterBar groups={groups} selectedGroupId={selectedGroupId} language={settings.language} onSelect={setSelectedGroupId}
+          onCreate={async (name, color) => { await (await getDataLayer()).groups.create({ name, color, feature: "link" }); await loadLinks(); }}
+          onRename={async (id, name) => { await (await getDataLayer()).groups.update(id, { name }); await loadLinks(); }}
+          onSetColor={async (id, color) => { await (await getDataLayer()).groups.update(id, { color }); await loadLinks(); }}
+          onDelete={async (id) => { await (await getDataLayer()).groups.softDelete(id); if (selectedGroupId === id) setSelectedGroupId(undefined); await loadLinks(); }} />
         {loading ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><ActivityIndicator animating color={APP_COLORS.links} /></View>
         ) : error ? (
@@ -88,7 +100,7 @@ export default function LinksScreen() {
           </View>
         )}
       </View>
-      <FAB icon="plus" color={APP_COLORS.white} style={{ position: "absolute", right: 18, bottom: 16, backgroundColor: APP_COLORS.primary, borderRadius: 28 }} onPress={() => router.push("/link/add")} accessibilityLabel={copy.add} />
+      <FAB icon="plus" color={APP_COLORS.white} style={{ position: "absolute", right: 18, bottom: 16, backgroundColor: APP_COLORS.primary, borderRadius: 28 }} onPress={() => router.push({ pathname: "/link/add", params: selectedGroupId ? { groupId: selectedGroupId } : {} })} accessibilityLabel={copy.add} />
       <Snackbar visible={Boolean(snackbar)} onDismiss={() => setSnackbar("")} duration={2500}>{snackbar}</Snackbar>
     </SafeAreaView>
   );
